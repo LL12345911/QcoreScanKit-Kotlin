@@ -609,24 +609,32 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         if (safeWidth <= 0 || safeHeight <= 0) return
 
         // ---- 顶部栏 ----
-        val topBarTop = safeTop + dp(8f)
-        val topBarHeight = dp(44f)
+        val compact = isCompactControlLayout
+        val topBarTop = safeTop + dp(if (compact) 10f else 8f)
+        val topBarHeight = dp(if (compact) 40f else 44f)
         if (showsBackButton) {
             backButton.visibility = View.VISIBLE
             place(backButton, safeLeft + dp(16f), topBarTop, topBarHeight, topBarHeight)
         } else {
             backButton.visibility = View.GONE
         }
-        val titleLeft = safeLeft + dp(16f) + topBarHeight + dp(8f)
-        val titleRight = w - safeRight - dp(16f) - topBarHeight - dp(8f)
-        val titleWidth = max(dp(40f), titleRight - titleLeft)
         titleLabel.text = titleText
-        val titleHeight = measureHeight(titleLabel, titleWidth)
-        place(
-            titleLabel, titleLeft,
-            topBarTop + topBarHeight / 2 - titleHeight / 2,
-            titleWidth, titleHeight
-        )
+        if (compact) {
+            // 紧凑样式（混合扫码）：标题固定宽度居中，左右各预留 72dp 给返回键与对称留白。
+            val titleLeft = safeLeft + dp(72f)
+            val titleWidth = max(dp(40f), w - safeRight - dp(72f) - titleLeft)
+            place(titleLabel, titleLeft, topBarTop, titleWidth, topBarHeight)
+        } else {
+            val titleLeft = safeLeft + dp(16f) + topBarHeight + dp(8f)
+            val titleRight = w - safeRight - dp(16f) - topBarHeight - dp(8f)
+            val titleWidth = max(dp(40f), titleRight - titleLeft)
+            val titleHeight = measureHeight(titleLabel, titleWidth)
+            place(
+                titleLabel, titleLeft,
+                topBarTop + topBarHeight / 2 - titleHeight / 2,
+                titleWidth, titleHeight
+            )
+        }
 
         // ---- 取景框 ----
         val scanRect = RectF()
@@ -661,45 +669,63 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         overlayView.scanRect = scanRect
 
         // ---- 提示文案 ----
-        val hintWidth = min(safeWidth - dp(40f), dp(360f))
-        hintLabel.text = hintLabel.text
-        val hintHeight = measureHeight(hintLabel, max(dp(40f), hintWidth))
-        val controlsTop = h - safeBottom - dp(104f)
-        var hintTop = scanRect.bottom.toInt() + dp(18f)
-        val hintMaxTop = controlsTop - dp(12f) - hintHeight
-        if (hintTop > hintMaxTop) hintTop = hintMaxTop
-        if (hintTop < topBarTop + topBarHeight + dp(4f)) hintTop = topBarTop + topBarHeight + dp(4f)
-        place(hintLabel, safeLeft + (safeWidth - hintWidth) / 2, hintTop, hintWidth, hintHeight)
+        val controlsTop: Int
+        if (compact) {
+            // 紧凑样式：提示固定位于取景框下方 18dp，宽 48dp 边距、高 56dp。
+            val hintWidth = max(dp(40f), safeWidth - dp(48f))
+            val hintHeight = dp(56f)
+            val hintTop = scanRect.bottom.toInt() + dp(18f)
+            place(hintLabel, safeLeft + dp(24f), hintTop, hintWidth, hintHeight)
+            controlsTop = h - safeBottom - dp(24f) - dp(56f)
+        } else {
+            val hintWidth = min(safeWidth - dp(40f), dp(360f))
+            val hintHeight = measureHeight(hintLabel, max(dp(40f), hintWidth))
+            controlsTop = h - safeBottom - dp(104f)
+            var hintTop = scanRect.bottom.toInt() + dp(18f)
+            val hintMaxTop = controlsTop - dp(12f) - hintHeight
+            if (hintTop > hintMaxTop) hintTop = hintMaxTop
+            if (hintTop < topBarTop + topBarHeight + dp(4f)) hintTop = topBarTop + topBarHeight + dp(4f)
+            place(hintLabel, safeLeft + (safeWidth - hintWidth) / 2, hintTop, hintWidth, hintHeight)
+        }
 
         // ---- 底部操作区（手电筒 / 相册）----
         val showTorch = showsTorchButton && hasTorchUnit
         val showAlbum = showsAlbumButton
-        val buttonSize = dp(52f)
-        val labelWidth = dp(84f)
-        val labelHeight = dp(18f)
-        val labelGap = dp(4f)
-        val spacing = dp(64f)
         torchButton.visibility = if (showTorch) View.VISIBLE else View.GONE
-        torchLabel.visibility = if (showTorch) View.VISIBLE else View.GONE
         albumButton.visibility = if (showAlbum) View.VISIBLE else View.GONE
-        albumLabel.visibility = if (showAlbum) View.VISIBLE else View.GONE
-        when {
-            showTorch && showAlbum -> {
-                val centerX = safeLeft + safeWidth / 2
-                place(torchButton, centerX - spacing - buttonSize / 2, controlsTop, buttonSize, buttonSize)
-                place(torchLabel, centerX - spacing - labelWidth / 2, controlsTop + buttonSize + labelGap, labelWidth, labelHeight)
-                place(albumButton, centerX + spacing - buttonSize / 2, controlsTop, buttonSize, buttonSize)
-                place(albumLabel, centerX + spacing - labelWidth / 2, controlsTop + buttonSize + labelGap, labelWidth, labelHeight)
-            }
-            showTorch -> {
-                val centerX = safeLeft + safeWidth / 2
-                place(torchButton, centerX - buttonSize / 2, controlsTop, buttonSize, buttonSize)
-                place(torchLabel, centerX - labelWidth / 2, controlsTop + buttonSize + labelGap, labelWidth, labelHeight)
-            }
-            showAlbum -> {
-                val centerX = safeLeft + safeWidth / 2
-                place(albumButton, centerX - buttonSize / 2, controlsTop, buttonSize, buttonSize)
-                place(albumLabel, centerX - labelWidth / 2, controlsTop + buttonSize + labelGap, labelWidth, labelHeight)
+        if (compact) {
+            // 紧凑样式：相册按钮左下角、手电筒按钮右下角，56dp 圆形按钮且不显示文字标签。
+            torchLabel.visibility = View.GONE
+            albumLabel.visibility = View.GONE
+            val buttonSize = dp(56f)
+            if (showAlbum) place(albumButton, safeLeft + dp(24f), controlsTop, buttonSize, buttonSize)
+            if (showTorch) place(torchButton, w - safeRight - dp(24f) - buttonSize, controlsTop, buttonSize, buttonSize)
+        } else {
+            val buttonSize = dp(52f)
+            val labelWidth = dp(84f)
+            val labelHeight = dp(18f)
+            val labelGap = dp(4f)
+            val spacing = dp(64f)
+            torchLabel.visibility = if (showTorch) View.VISIBLE else View.GONE
+            albumLabel.visibility = if (showAlbum) View.VISIBLE else View.GONE
+            when {
+                showTorch && showAlbum -> {
+                    val centerX = safeLeft + safeWidth / 2
+                    place(torchButton, centerX - spacing - buttonSize / 2, controlsTop, buttonSize, buttonSize)
+                    place(torchLabel, centerX - spacing - labelWidth / 2, controlsTop + buttonSize + labelGap, labelWidth, labelHeight)
+                    place(albumButton, centerX + spacing - buttonSize / 2, controlsTop, buttonSize, buttonSize)
+                    place(albumLabel, centerX + spacing - labelWidth / 2, controlsTop + buttonSize + labelGap, labelWidth, labelHeight)
+                }
+                showTorch -> {
+                    val centerX = safeLeft + safeWidth / 2
+                    place(torchButton, centerX - buttonSize / 2, controlsTop, buttonSize, buttonSize)
+                    place(torchLabel, centerX - labelWidth / 2, controlsTop + buttonSize + labelGap, labelWidth, labelHeight)
+                }
+                showAlbum -> {
+                    val centerX = safeLeft + safeWidth / 2
+                    place(albumButton, centerX - buttonSize / 2, controlsTop, buttonSize, buttonSize)
+                    place(albumLabel, centerX - labelWidth / 2, controlsTop + buttonSize + labelGap, labelWidth, labelHeight)
+                }
             }
         }
 
@@ -737,6 +763,9 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
 
     /** 子类定位自定义浮层（如多码候选框）的钩子；scanRect 为取景框屏幕坐标。 */
     protected open fun layoutCustomOverlays(scanRect: RectF, controlsTop: Int) {}
+
+    /** 是否使用混合扫码的紧凑控件布局（40dp 返回键、无标签 56dp 角落按钮）。 */
+    protected open val isCompactControlLayout: Boolean get() = false
 
     // ------------------------------------------------------------------
     // 生命周期、权限与相机绑定

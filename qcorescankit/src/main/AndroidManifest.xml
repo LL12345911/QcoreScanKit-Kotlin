@@ -27,6 +27,11 @@
             android:screenOrientation="portrait"
             android:theme="@style/QcoreScanKit.ScannerTheme" />
         <activity
+            android:name="com.qcorescankit.scanner.QCMixedScannerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/QcoreScanKit.ScannerTheme" />
+        <activity
             android:name="com.qcorescankit.scanner.QCWatermarkActivity"
             android:exported="false"
             android:screenOrientation="portrait"

@@ -75,6 +75,8 @@ object QCScannerExtras {
     const val EXTRA_RESULT_CONFIDENCE = "qc.result.confidence"
     const val EXTRA_RESULT_BLOCK_COUNT = "qc.result.blockCount"
     const val EXTRA_RESULT_CANCELLED = "qc.result.cancelled"
+    const val EXTRA_RESULT_KIND = "qc.result.kind"
+    const val EXTRA_RESULT_SYMBOLOGY_NAME = "qc.result.symbologyName"
 
     /**
      * 向 Intent 写入通用扫描页配置（连续扫描、按钮开关、取景框与配色）。
@@ -449,6 +451,36 @@ object QCScannerExtras {
             valid = intent.getBooleanExtra(EXTRA_RESULT_VALID, true),
             confidence = intent.getDoubleExtra(EXTRA_RESULT_CONFIDENCE, 0.0),
             blockCount = intent.getIntExtra(EXTRA_RESULT_BLOCK_COUNT, 0)
+        )
+    }
+
+    /**
+     * 把混合扫码统一结果写入 Intent（原始子模块结果不跨进程传输，仅保留统一字段）。
+     * @param intent 目标 Intent。
+     * @param result 统一识别结果。
+     */
+    @JvmStatic
+    fun putMixedResult(intent: Intent, result: QCMixedScanResult) {
+        intent.putExtra(EXTRA_RESULT_KIND, result.kind.value)
+        intent.putExtra(EXTRA_RESULT_SYMBOLOGY_NAME, result.symbologyName)
+        intent.putExtra(EXTRA_RESULT_TEXT, result.text)
+        intent.putExtra(EXTRA_RESULT_ADDON_TEXT, result.addonText)
+    }
+
+    /**
+     * 从 Intent 读取混合扫码统一结果。
+     * @param intent 结果 Intent，可为 null。
+     * @return 统一结果；不含结果时返回 null。
+     */
+    @JvmStatic
+    fun getMixedResult(intent: Intent?): QCMixedScanResult? {
+        if (intent == null || !intent.hasExtra(EXTRA_RESULT_TEXT)) return null
+        val kind = QCMixedScanCodeKind.from(intent.getIntExtra(EXTRA_RESULT_KIND, 0))
+        return QCMixedScanResult(
+            kind = kind,
+            symbologyName = intent.getStringExtra(EXTRA_RESULT_SYMBOLOGY_NAME) ?: "",
+            text = intent.getStringExtra(EXTRA_RESULT_TEXT) ?: "",
+            addonText = intent.getStringExtra(EXTRA_RESULT_ADDON_TEXT)
         )
     }
 
