@@ -107,6 +107,50 @@ class QCGrayImage(val width: Int = 0, val height: Int = 0) {
     }
 }
 
+/**
+ * 行优先 8 位 RGBA 彩色图像容器（每像素 4 字节：R、G、B、A）。
+ * 供隐藏式数字水印等需要保留彩色信息的模块使用；与 iOS QCWatermark 的 RGBA8 像素缓冲区等价。
+ * 像素按行优先连续排列，索引为 (y * width + x) * 4；透明区域由调用方在读取时铺白底。
+ */
+class QCRGBAImage(val width: Int = 0, val height: Int = 0) {
+    /** RGBA8 像素缓冲区；空图时长度为 0。 */
+    val pix: ByteArray = if (width > 0 && height > 0) ByteArray(width * height * 4) else ByteArray(0)
+
+    /** 图像是否为空（宽或高 <= 0）。 */
+    val isEmpty: Boolean get() = width <= 0 || height <= 0
+
+    /**
+     * 从 ARGB 像素数组构造 RGBA 图像。
+     * @param argb 行优先 ARGB 像素数组，长度至少为 width * height。
+     * @param width 图像宽度。
+     * @param height 图像高度。
+     * @return 新建 RGBA 图像；输入非法时返回空图。
+     */
+    fun cloneFromArgb(argb: IntArray, width: Int, height: Int): QCRGBAImage {
+        if (width <= 0 || height <= 0 || argb.size < width * height) return QCRGBAImage()
+        val out = QCRGBAImage(width, height)
+        for (i in 0 until width * height) {
+            val c = argb[i]
+            val off = i * 4
+            out.pix[off] = ((c shr 16) and 0xFF).toByte()
+            out.pix[off + 1] = ((c shr 8) and 0xFF).toByte()
+            out.pix[off + 2] = (c and 0xFF).toByte()
+            out.pix[off + 3] = ((c ushr 24) and 0xFF).toByte()
+        }
+        return out
+    }
+
+    /**
+     * 拷贝当前 RGBA 图像，返回同尺寸独立缓冲区。
+     * @return 深拷贝后的新图像。
+     */
+    fun cloneImage(): QCRGBAImage {
+        val out = QCRGBAImage(width, height)
+        if (pix.isNotEmpty()) System.arraycopy(pix, 0, out.pix, 0, pix.size)
+        return out
+    }
+}
+
 /** 稠密二值网格，每像素 1 字节（1 = 黑，0 = 白）。 */
 class QCBitMatrix(val width: Int = 0, val height: Int = 0) {
     val bits: ByteArray = if (width > 0 && height > 0) ByteArray(width * height) else ByteArray(0)
