@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+
+    <application>
+        <activity
+            android:name="com.qcorescankit.scanner.QCScannerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/QcoreScanKit.ScannerTheme" />
+        <activity
+            android:name="com.qcorescankit.scanner.QCOneDScannerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/QcoreScanKit.ScannerTheme" />
+        <activity
+            android:name="com.qcorescankit.scanner.QCTwoDScannerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/QcoreScanKit.ScannerTheme" />
+        <activity
+            android:name="com.qcorescankit.scanner.QCMaxiCodeScannerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/QcoreScanKit.ScannerTheme" />
+        <activity
+            android:name="com.qcorescankit.scanner.QCWatermarkActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/QcoreScanKit.ScannerTheme" />
+    </application>
+
+</manifest>
