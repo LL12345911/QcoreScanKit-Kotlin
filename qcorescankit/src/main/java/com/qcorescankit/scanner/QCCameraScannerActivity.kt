@@ -132,8 +132,16 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
     /** 取景框覆盖层。 */
     protected lateinit var overlayView: QCScannerOverlayView
 
-    /** 当前取景框屏幕坐标（相对根容器）。 */
+    /** 当前取景框屏幕坐标（相对根容器）；主线程布局时写入，分析线程只读用于 ROI 映射。 */
+    @Volatile
     protected var currentScanRect: RectF = RectF()
+
+    /** 预览容器宽高（像素），主线程布局时写入，供分析线程把取景框映射回相机帧坐标。 */
+    @Volatile
+    protected var previewContainerWidth: Int = 0
+
+    @Volatile
+    protected var previewContainerHeight: Int = 0
 
     /** 当前相机分析帧（摆正后）的宽高（像素），用于结果坐标映射与多码候选框定位。 */
     protected var currentFrameWidth: Int = 0
@@ -594,6 +602,8 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         val w = rootContainer.width
         val h = rootContainer.height
         if (w <= 0 || h <= 0) return
+        previewContainerWidth = w
+        previewContainerHeight = h
         val safeWidth = max(0, w - safeLeft - safeRight)
         val safeHeight = max(0, h - safeTop - safeBottom)
         if (safeWidth <= 0 || safeHeight <= 0) return
