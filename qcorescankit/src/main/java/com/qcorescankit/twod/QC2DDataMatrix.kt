@@ -58,7 +58,7 @@ private val DM_GF: Pair<IntArray, IntArray> = run {
     for (i in 0 until 255) {
         exp[i] = p
         log[p] = i
-        p shl 1
+        p = p shl 1
         if ((p and 0x100) != 0) p = p xor 0x12D
     }
     for (i in 255 until 512) exp[i] = exp[i - 255]
