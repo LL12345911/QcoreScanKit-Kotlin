@@ -669,7 +669,8 @@ fun qcClampNormalizedRect(rect: QCFloatRect): QCFloatRect {
  * @return 外扩并裁剪后的矩形。
  */
 fun qcExpandNormalizedRect(rect: QCFloatRect, margin: Double): QCFloatRect =
-    qcClampNormalizedRect(rect.inset(-margin, -margin))
+    // QCFloatRect.inset 的正值表示外扩（与 iOS 调用 CGRectInset 传 -margin 的语义一致）。
+    qcClampNormalizedRect(rect.inset(margin, margin))
 
 /**
  * 计算两个归一化矩形的交并比（IoU），用于候选与已有跟踪条目关联。
