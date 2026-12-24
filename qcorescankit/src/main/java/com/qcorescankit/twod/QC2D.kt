@@ -160,7 +160,7 @@ data class QC2DResult(
             "decoded" to decoded
         )
         if (rawBytes != null && rawBytes.isNotEmpty()) {
-            dict["raw_bytes"] = java.util.Base64.getEncoder().encodeToString(rawBytes)
+            dict["raw_bytes"] = android.util.Base64.encodeToString(rawBytes, android.util.Base64.NO_WRAP)
         }
         return dict
     }

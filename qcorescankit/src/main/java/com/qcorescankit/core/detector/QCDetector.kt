@@ -70,7 +70,7 @@ data class QCDetectorResult(
     /** 转为与 Go encoding/json 字段名一致的字典。 */
     fun jsonDictionary(): Map<String, Any> = buildMap {
         put("text", text)
-        if (rawBytes != null && rawBytes.isNotEmpty()) put("raw_bytes", java.util.Base64.getEncoder().encodeToString(rawBytes))
+        if (rawBytes != null && rawBytes.isNotEmpty()) put("raw_bytes", android.util.Base64.encodeToString(rawBytes, android.util.Base64.NO_WRAP))
         put("points", quad.p.map { listOf(it.x, it.y) })
         if (version != 0) put("version", version)
         if (ecLevel.isNotEmpty()) put("ec_level", ecLevel)

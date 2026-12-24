@@ -89,7 +89,7 @@ data class QC1DResult(
         put("decoded", decoded)
         if (addonText != null) put("addon_text", addonText)
         if (rawBytes != null && rawBytes.isNotEmpty()) {
-            put("raw_bytes", java.util.Base64.getEncoder().encodeToString(rawBytes))
+            put("raw_bytes", android.util.Base64.encodeToString(rawBytes, android.util.Base64.NO_WRAP))
         }
     }
 }
