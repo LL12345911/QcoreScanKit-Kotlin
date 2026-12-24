@@ -82,7 +82,6 @@ class QCDemoResultCardView(
     }
 
     private val density = resources.displayMetrics.density
-    private val scaledDensity = resources.displayMetrics.scaledDensity
     private val pad = dp(14f)
 
     private val badgeLabel = TextView(context).apply {
@@ -195,7 +194,7 @@ class QCDemoResultCardView(
     /** 测量单行文本宽度，用于码类徽标自适应宽度。 */
     private fun measureSingleLineWidth(text: String, sizeSp: Float, bold: Boolean): Int {
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
-            textSize = sizeSp * scaledDensity
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, resources.displayMetrics)
             typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
         return kotlin.math.ceil(paint.measureText(text)).toInt()
@@ -229,9 +228,11 @@ class QCDemoResultCardView(
         /** 测量多行文本在指定宽度、字号下的高度。 */
         private fun measureTextHeight(context: Context, text: String, sizeSp: Float, bold: Boolean, width: Int): Int {
             if (text.isEmpty() || width <= 0) return 0
-            val scaledDensity = context.resources.displayMetrics.scaledDensity
+            val textSizePx = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, sizeSp, context.resources.displayMetrics
+            )
             val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
-                textSize = sizeSp * scaledDensity
+                textSize = textSizePx
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             }
             return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
@@ -242,9 +243,11 @@ class QCDemoResultCardView(
 
         /** 测量单行文本宽度，用于码类徽标自适应宽度。 */
         private fun measureSingleLineWidth(context: Context, text: String, sizeSp: Float, bold: Boolean): Int {
-            val scaledDensity = context.resources.displayMetrics.scaledDensity
+            val textSizePx = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, sizeSp, context.resources.displayMetrics
+            )
             val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
-                textSize = sizeSp * scaledDensity
+                textSize = textSizePx
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             }
             return kotlin.math.ceil(paint.measureText(text)).toInt()
