@@ -53,7 +53,7 @@ private data class QCCropDecodeResult(
  * launcher.launch(QCScannerActivity.createIntent(context, QCScannerOptions().copy(continuousScan = true)))
  * ```
  */
-class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
+open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
 
     companion object {
         /**
