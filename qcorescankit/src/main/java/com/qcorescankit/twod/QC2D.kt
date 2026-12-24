@@ -3,10 +3,9 @@
  * QcoreScanKit-Kotlin
  *
  * PDF417 / Data Matrix / Aztec 二维条码公开 API，对应 iOS Core/TwoD/QC2D.h 与 QC2D.m。
- * iOS 端解码依赖系统 Vision、PDF417/Aztec 生成依赖 CoreImage；Android 端提供等价的后端 SPI：
- * 内置纯 Kotlin Data Matrix ECC 200 编解码闭环，可通过 registerDecodeBackend / registerGenerateBackend
- * 注入 Android 系统/第三方后端（如 ML Kit Barcode Scanning）以覆盖 PDF417 与 Aztec。
- * 未注入后端时调用 PDF417/Aztec 会抛出 UNAVAILABLE，符合 iOS 系统能力不可用时的错误语义。
+ * iOS 端解码依赖系统 Vision、PDF417/Aztec 生成依赖 CoreImage；Android 端内置纯 Kotlin
+ * Data Matrix ECC 200 编解码闭环，以及基于 ZXing core 的 PDF417 / Aztec 内置编解码后端，
+ * 同时保留 registerDecodeBackend / registerGenerateBackend SPI 以便替换为系统或第三方实现。
  */
 package com.qcorescankit.twod
 
@@ -228,9 +227,10 @@ object QC2DDataMatrixBackend : QC2DDecodeBackend {
 /** TwoD 公开 API，与 iOS QC2DDecode* / QC2DCreateImage / QC2DGeneratePNGData 等对应。 */
 object QC2D {
     private val decodeBackends = linkedMapOf<String, QC2DDecodeBackend>(
-        QC2DDataMatrixBackend.name to QC2DDataMatrixBackend
+        QC2DDataMatrixBackend.name to QC2DDataMatrixBackend,
+        QC2DZXingBackend.name to QC2DZXingBackend
     )
-    private var generateBackend: QC2DGenerateBackend? = null
+    private var generateBackend: QC2DGenerateBackend? = QC2DZXingBackend
 
     /**
      * 注册额外解码后端（如 Android ML Kit 适配层）以覆盖 PDF417 / Aztec。
@@ -337,7 +337,7 @@ object QC2D {
 
     /**
      * 按指定码制生成二维码灰度图（带白色静区）。
-     * Data Matrix 由内置纯 Kotlin ECC 200 编码器生成；PDF417 / Aztec 需先注册生成后端。
+     * Data Matrix 由内置纯 Kotlin ECC 200 编码器生成；PDF417 / Aztec 默认由内置 ZXing 后端生成。
      * @param text 待编码文本，不能为空。
      * @param symbology 目标码制，不支持 UNKNOWN。
      * @param opts 生成选项，默认 scale=4、quietZone=4。
