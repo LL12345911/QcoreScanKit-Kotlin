@@ -207,13 +207,13 @@ class QCMaxiCodeScannerActivity : QCCameraScannerActivity<QCMaxiCodeResult>() {
             ) {
                 blurHintShown = true
                 runOnUiThread {
-                    if (isScanningNow()) setHintText("画面较模糊，请保持稳定并等待相机对焦")
+                    if (isScanningNow()) updateHintText("画面较模糊，请保持稳定并等待相机对焦")
                 }
             }
             if (decoded == null && consecutiveMissFrames == 30 && !weakHintShown) {
                 weakHintShown = true
                 runOnUiThread {
-                    if (isScanningNow()) setHintText("未识别到 MaxiCode，请靠近、保持平稳或开启手电筒")
+                    if (isScanningNow()) updateHintText("未识别到 MaxiCode，请靠近、保持平稳或开启手电筒")
                 }
             }
         }

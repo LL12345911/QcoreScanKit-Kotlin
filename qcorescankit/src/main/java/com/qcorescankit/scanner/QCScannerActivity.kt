@@ -682,7 +682,7 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
                 multiCodeBoxes.clear()
             }
             rebuildMultiCodeCandidateBoxes()
-            setHintText("检测到多个二维码，请点击选择")
+            updateHintText("检测到多个二维码，请点击选择")
         }
         if (changed) {
             onMultiCodeCandidates?.invoke(candidates.toList())
@@ -733,7 +733,7 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
         }
         val badge = TextView(this).apply {
             tag = 9001
-            text = index.toString()
+            this.text = index.toString()
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.BLACK)
@@ -750,7 +750,7 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
         box.addView(badge)
         val title = TextView(this).apply {
             tag = 9003
-            text = "点击选择"
+            this.text = "点击选择"
             textSize = 11f
             setTextColor(accentColor)
             layoutParams = FrameLayout.LayoutParams(
@@ -761,7 +761,7 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
         box.addView(title)
         val caption = TextView(this).apply {
             tag = 9002
-            text = text
+            this.text = text
             textSize = 12f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -879,7 +879,7 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
     /** 主线程：清空候选、候选框与等待标记，并恢复提示文案。 */
     private fun clearMultiCodeCandidates() {
         clearMultiCodeCandidatesInternal()
-        setHintText(hintText)
+        updateHintText(hintText)
     }
 
     /** 内部清空候选状态（不主动刷新提示文案，供关闭流程安全调用）。 */

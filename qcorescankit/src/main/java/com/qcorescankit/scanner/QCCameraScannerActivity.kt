@@ -197,7 +197,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
     private val resumeRunnable = Runnable {
         if (finishing.get() || !viewVisible) return@Runnable
         if (!hasCameraPermission()) return@Runnable
-        setHintText(hintText)
+        updateHintText(hintText)
         scanning.set(true)
         overlayView.startScanLineAnimation()
         onScannerResumedFromPause()
@@ -266,7 +266,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         installBackCallback()
         // 绑定事件标识后，宿主可在不关闭扫描页的情况下实时收到连续扫描结果并回写提示文案。
         eventTag?.let { tag ->
-            val sink: (String) -> Unit = { text -> runOnUiThread { setHintText(text) } }
+            val sink: (String) -> Unit = { text -> runOnUiThread { updateHintText(text) } }
             hintSink = sink
             QCScannerEvents.bindHintSink(tag, sink)
         }
@@ -373,7 +373,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             val pad = dp(11f).toInt()
             setPadding(pad, pad, pad, pad)
-            imageDrawable = QCScannerResource.qcScannerDrawable(this@QCCameraScannerActivity, "scankit_back")
+            setImageDrawable(QCScannerResource.qcScannerDrawable(this@QCCameraScannerActivity, "scankit_back"))
             imageTintList = android.content.res.ColorStateList.valueOf(buttonTintColor)
             contentDescription = "返回"
             visibility = if (showsBackButton) View.VISIBLE else View.GONE
@@ -409,7 +409,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             val pad = dp(12f).toInt()
             setPadding(pad, pad, pad, pad)
-            imageDrawable = QCScannerResource.qcScannerDrawable(this@QCCameraScannerActivity, "light_off")
+            setImageDrawable(QCScannerResource.qcScannerDrawable(this@QCCameraScannerActivity, "light_off"))
             imageTintList = android.content.res.ColorStateList.valueOf(buttonTintColor)
             contentDescription = "手电筒"
             visibility = View.GONE
@@ -433,7 +433,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             val pad = dp(12f).toInt()
             setPadding(pad, pad, pad, pad)
-            imageDrawable = QCScannerResource.qcScannerDrawable(this@QCCameraScannerActivity, "scankit_album")
+            setImageDrawable(QCScannerResource.qcScannerDrawable(this@QCCameraScannerActivity, "scankit_album"))
             imageTintList = android.content.res.ColorStateList.valueOf(buttonTintColor)
             contentDescription = "相册"
             visibility = if (showsAlbumButton) View.VISIBLE else View.GONE
@@ -1121,7 +1121,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
     private fun updateTorchIcon() {
         val name = if (torchOn) "light_on" else "light_off"
         val drawable = QCScannerResource.qcScannerDrawable(this, name)
-        torchButton.imageDrawable = drawable
+        torchButton.setImageDrawable(drawable)
         torchButton.imageTintList = android.content.res.ColorStateList.valueOf(buttonTintColor)
     }
 
@@ -1218,7 +1218,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
      * 更新取景框下方提示文案（连续扫描结果提示或恢复默认提示）。
      * @param text 新提示文案。
      */
-    protected fun setHintText(text: String) {
+    protected fun updateHintText(text: String) {
         hintLabel.text = text
         layoutControls()
     }
@@ -1254,7 +1254,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
             val text = displayText(result).replace('\n', ' ')
             val prefix = if (symbol.isNotEmpty()) "[$symbol] " else ""
             val truncated = if (text.length > 60) text.substring(0, 60) + "…" else text
-            setHintText("已识别 $prefix$truncated，继续扫描…")
+            updateHintText("已识别 $prefix$truncated，继续扫描…")
             mainHandler.removeCallbacks(resumeRunnable)
             mainHandler.postDelayed(resumeRunnable, continuousScanIntervalMs.coerceAtLeast(300L))
         } else {

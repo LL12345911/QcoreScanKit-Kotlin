@@ -211,7 +211,7 @@ class QCWatermarkActivity : AppCompatActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             val pad = dp(10f)
             setPadding(pad, pad, pad, pad)
-            imageDrawable = QCScannerResource.qcScannerDrawable(this@QCWatermarkActivity, "scankit_back")
+            setImageDrawable(QCScannerResource.qcScannerDrawable(this@QCWatermarkActivity, "scankit_back"))
             imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#000000"))
             contentDescription = "关闭"
             visibility = if (showsBackButton) View.VISIBLE else View.GONE
