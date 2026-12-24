@@ -1208,10 +1208,6 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
     /** 显示底部轻提示并 2.4 秒后自动隐藏。 */
     protected fun showToast(message: String) {
         toastLabel.text = message
-        toastLabel.measure(
-            View.MeasureSpec.AT_MOST,
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
         toastLabel.visibility = View.VISIBLE
         layoutControls()
         mainHandler.removeCallbacks(hideToastRunnable)
