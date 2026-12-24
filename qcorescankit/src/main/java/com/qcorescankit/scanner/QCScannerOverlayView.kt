@@ -29,6 +29,9 @@ class QCScannerOverlayView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
+    /** 屏幕密度；必须早于依赖 dp 换算的属性初始化，避免 cornerLength / cornerLineWidth 读到 0。 */
+    private val density = resources.displayMetrics.density
+
     /** 取景框区域（当前视图坐标）；由扫描页在布局时设置。 */
     var scanRect: RectF = RectF()
         set(value) {
@@ -70,7 +73,6 @@ class QCScannerOverlayView @JvmOverloads constructor(
             invalidate()
         }
 
-    private val density = resources.displayMetrics.density
     private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = maskColor
