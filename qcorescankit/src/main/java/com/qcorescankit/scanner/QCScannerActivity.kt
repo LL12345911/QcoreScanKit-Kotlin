@@ -202,7 +202,7 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
         val autoMode = liveScanMode == QCScannerLiveScanMode.AUTO
         val thermal = currentThermalLevel()
         var opts = applyThermalPolicyToLiveOptions(liveOptionsForCurrentFrame(), thermal)
-        var budgetMs = if (liveFrameTimeBudgetMs > 0.0) liveFrameTimeBudgetMs else 150.0
+        var budgetMs = if (liveFrameTimeBudgetMs > 0L) liveFrameTimeBudgetMs.toDouble() else 150.0
         // Auto 模式的 Deep 帧需要更多时间完成小码/反光/遮挡恢复；按预算放大倍数放宽，上限 1 秒。
         if (autoMode && opts.effort == QCDetectorEffort.DEEP && liveDeepFrameTimeBudgetMs > 0.0) {
             val deepBudget = min(1000.0, liveDeepFrameTimeBudgetMs * deepFrameBudgetBoost)
@@ -394,7 +394,7 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
     private fun liveOptionsForCurrentFrame(): QCDetectorOptions {
         val base = config.qrOptions
         if (liveScanMode == QCScannerLiveScanMode.FIXED) return base
-        val budget = if (liveFrameTimeBudgetMs > 0.0) liveFrameTimeBudgetMs else 150.0
+        val budget = if (liveFrameTimeBudgetMs > 0L) liveFrameTimeBudgetMs.toDouble() else 150.0
         val effort = when (liveScanMode) {
             QCScannerLiveScanMode.FAST -> QCDetectorEffort.FAST
             QCScannerLiveScanMode.AUTO -> {
