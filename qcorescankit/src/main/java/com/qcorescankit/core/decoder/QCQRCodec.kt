@@ -291,6 +291,37 @@ private fun decodeEciCharset(assignment: Int): String = when (assignment) {
 }
 
 /**
+ * 校验终止符之后的补零与 0xEC/0x11 交替填充是否符合 ISO/IEC 18004。
+ * 用于拒绝噪声下的 RS 误纠结果，避免输出无意义的乱码文本。
+ * @param data 纠错后的数据码字数组。
+ * @param bitPos 终止符读取后的位偏移。
+ * @return true 表示填充合法。
+ */
+private fun validatePadding(data: ByteArray, bitPos: Int): Boolean {
+    val totalBits = data.size * 8
+    var p = bitPos.coerceAtMost(totalBits)
+    // 终止符可能不足 4 位，补齐到字节边界的高位必须为 0
+    while (p < totalBits && (p and 7) != 0) {
+        val byteVal = data[p ushr 3].toInt() and 0xFF
+        if (((byteVal ushr (7 - (p and 7))) and 1) != 0) return false
+        p++
+    }
+    var expectEc = true
+    while (p + 8 <= totalBits) {
+        val b = data[p ushr 3].toInt() and 0xFF
+        if (b != (if (expectEc) 0xEC else 0x11)) return false
+        expectEc = !expectEc
+        p += 8
+    }
+    while (p < totalBits) {
+        val byteVal = data[p ushr 3].toInt() and 0xFF
+        if (((byteVal ushr (7 - (p and 7))) and 1) != 0) return false
+        p++
+    }
+    return true
+}
+
+/**
  * 解析解码后的数据码字，依次读取 Numeric / Alphanumeric / Byte / Kanji / ECI / FNC1 / 结构化追加段，
  * 并在遇到终止符或数据耗尽时返回文本与原始字节。
  * @param data 纠错后的数据码字数组。
@@ -401,12 +432,15 @@ private fun parseDataCodewords(data: ByteArray, version: Int = 0): QCQRDecoded? 
         }
     }
     if (!sawContent) return null
+    if (!validatePadding(data, reader.position)) return null
     val raw = out.toByteArray()
     val text = try {
         String(raw, charsetForName(charset))
     } catch (_: Exception) {
         String(raw, Charsets.UTF_8)
     }
+    // 噪声下 RS 误纠可能得到无法按声明字符集解码的字节，拒绝替换符结果
+    if (text.contains('\uFFFD')) return null
     return QCQRDecoded(text, raw, ver, QCECLevel.M)
 }
 

@@ -7,9 +7,12 @@
  */
 package com.qcorescankit.core.decoder
 
-/** 纠错等级（与 ISO/IEC 18004 的 L/M/Q/H 对应）。 */
+/**
+ * 纠错等级（与 ISO/IEC 18004 的 L/M/Q/H 对应）。
+ * value 为格式信息中的 2 位纠错等级指示符：L=01、M=00、Q=11、H=10。
+ */
 enum class QCECLevel(val value: Int, val label: String) {
-    L(0, "L"), M(1, "M"), Q(2, "Q"), H(3, "H");
+    L(1, "L"), M(0, "M"), Q(3, "Q"), H(2, "H");
 
     companion object {
         /**
@@ -17,7 +20,7 @@ enum class QCECLevel(val value: Int, val label: String) {
          * @param value 纠错等级数值 0..3。
          * @return 对应的纠错等级。
          */
-        fun from(value: Int): QCECLevel = entries.getOrElse(value) { M }
+        fun from(value: Int): QCECLevel = entries.firstOrNull { it.value == value } ?: M
 
         /**
          * 按名称获取纠错等级，未匹配回退到 M。
