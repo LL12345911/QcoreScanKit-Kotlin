@@ -1,0 +1,391 @@
+[
+  {
+    "category" : "基础一维码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "4006381333931"
+    ],
+    "file" : "01_ean13_clean.png",
+    "multi" : false,
+    "notes" : "EAN-13 正放清晰图，5px 模块，4 模块以上静区。",
+    "scenario" : "ean13_clean",
+    "symbology" : "EAN-13"
+  },
+  {
+    "category" : "基础一维码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "036000291452"
+    ],
+    "file" : "02_upca_clean.png",
+    "multi" : false,
+    "notes" : "UPC-A 物理条码（EAN-13 首位 0），按 UPC-A 返回 12 位。",
+    "scenario" : "upca_clean",
+    "symbology" : "UPC-A"
+  },
+  {
+    "category" : "基础一维码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-2026"
+    ],
+    "file" : "03_code128_clean.png",
+    "multi" : false,
+    "notes" : "Code 128B 正放清晰图，含起止符与校验位。",
+    "scenario" : "code128_clean",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "基础一维码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "CODE39-2026"
+    ],
+    "file" : "04_code39_clean.png",
+    "multi" : false,
+    "notes" : "Code 39 正放清晰图，宽窄比 2，含数字与连字符。",
+    "scenario" : "code39_clean",
+    "symbology" : "Code 39"
+  },
+  {
+    "category" : "旋转与模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "4006381333931"
+    ],
+    "file" : "05_ean13_rotated_30deg.png",
+    "multi" : false,
+    "notes" : "EAN-13 旋转 30 度，用于验证多角度扫描线。",
+    "scenario" : "ean13_rotated_30deg",
+    "symbology" : "EAN-13"
+  },
+  {
+    "category" : "旋转与模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-2026"
+    ],
+    "file" : "06_code128_blur.png",
+    "multi" : false,
+    "notes" : "Code 128B 经 3x3 盒式模糊，验证轻度失焦鲁棒性。",
+    "scenario" : "code128_blur",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "多码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "4006381333931",
+      "Hello"
+    ],
+    "file" : "07_multi_ean13_code128.png",
+    "multi" : true,
+    "notes" : "同一画面左侧 EAN-13、右侧 Code 128，multi=YES 应返回 2 个结果。",
+    "scenario" : "multi_ean13_code128",
+    "symbology" : "EAN-13 + Code 128"
+  },
+  {
+    "category" : "旋转与模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "CODE39-2026"
+    ],
+    "file" : "08_code39_rotated_180deg.png",
+    "multi" : false,
+    "notes" : "Code 39 旋转 180 度，验证反向扫描。",
+    "scenario" : "code39_rotated_180deg",
+    "symbology" : "Code 39"
+  },
+  {
+    "category" : "旋转与模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-2026"
+    ],
+    "file" : "09_code128_rotated_45deg.png",
+    "multi" : false,
+    "notes" : "Code 128B 旋转 45 度，验证斜向扫描。",
+    "scenario" : "code128_rotated_45deg",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "低对比度",
+    "expect_no_decode" : false,
+    "expected" : [
+      "LOW-CONTRAST-1D"
+    ],
+    "file" : "10_code128_low_contrast.png",
+    "multi" : false,
+    "notes" : "低对比度 Code 128B（黑 70 \/ 白 180），验证自适应阈值。",
+    "scenario" : "code128_low_contrast",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "物流与工业",
+    "expect_no_decode" : false,
+    "expected" : [
+      "12345678901231"
+    ],
+    "file" : "12_itf14_clean.png",
+    "multi" : false,
+    "notes" : "ITF-14 正放清晰图，含上下保护条与 14 位校验位。",
+    "scenario" : "itf14_clean",
+    "symbology" : "ITF-14"
+  },
+  {
+    "category" : "物流与工业",
+    "expect_no_decode" : false,
+    "expected" : [
+      "123456"
+    ],
+    "file" : "13_codabar_clean.png",
+    "multi" : false,
+    "notes" : "Codabar 正放清晰图，A 起始 B 结束，文本不含起止符。",
+    "scenario" : "codabar_clean",
+    "symbology" : "Codabar"
+  },
+  {
+    "category" : "旋转与模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "123456"
+    ],
+    "file" : "14_codabar_rotated_90deg.png",
+    "multi" : false,
+    "notes" : "Codabar 旋转 90 度，验证纵向扫描。",
+    "scenario" : "codabar_rotated_90deg",
+    "symbology" : "Codabar"
+  },
+  {
+    "category" : "图书与期刊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "9787115428028"
+    ],
+    "expected_addon" : "25900",
+    "expected_book_kind" : "ISBN13",
+    "file" : "15_ean13_isbn_addon5.png",
+    "multi" : false,
+    "notes" : "ISBN-13 图书码 + 5 位附加码 25900，验证附加码解析。",
+    "scenario" : "ean13_isbn_addon5",
+    "symbology" : "EAN-13 + Add-on 5"
+  },
+  {
+    "category" : "图书与期刊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "9771234567003"
+    ],
+    "expected_issn" : "12345679",
+    "file" : "16_ean13_issn.png",
+    "multi" : false,
+    "notes" : "ISSN 期刊 EAN-13（977 前缀），可还原 8 位 ISSN 12345679。",
+    "scenario" : "ean13_issn",
+    "symbology" : "EAN-13 (ISSN)"
+  },
+  {
+    "category" : "图书与期刊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "9787115428028"
+    ],
+    "expected_addon" : "05",
+    "file" : "17_ean13_addon2.png",
+    "multi" : false,
+    "notes" : "ISBN-13 图书码 + 2 位附加码 05，验证短附加码解析。",
+    "scenario" : "ean13_addon2",
+    "symbology" : "EAN-13 + Add-on 2"
+  },
+  {
+    "category" : "负样本",
+    "expect_no_decode" : true,
+    "expected" : [
+
+    ],
+    "file" : "11_negative_blank.png",
+    "multi" : false,
+    "notes" : "纯白空白图，应返回未找到。",
+    "scenario" : "negative_blank",
+    "symbology" : "无"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "18_code128_skew_12deg.png",
+    "multi" : false,
+    "notes" : "12 度细粒度歪斜（未命中 10 度整数角档位），验证细分角度与扫描线穿透。",
+    "scenario" : "code128_skew_12deg",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "19_code128_skew_35deg.png",
+    "multi" : false,
+    "notes" : "35 度斜拍，验证多角度扫描线。",
+    "scenario" : "code128_skew_35deg",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "20_code128_perspective.png",
+    "multi" : false,
+    "notes" : "上窄下宽梯形透视 + 轻微错切，左右条空宽度随高度变化。",
+    "scenario" : "code128_perspective",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "21_code128_barrel_distortion.png",
+    "multi" : false,
+    "notes" : "水平方向桶形非线性缩放，模拟纸张曲面导致的模块宽度渐变。",
+    "scenario" : "code128_barrel_distortion",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "褶皱",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "22_code128_wrinkle_wave.png",
+    "multi" : false,
+    "notes" : "正弦褶皱位移 + 横向折痕阴影，条空边缘呈波浪形。",
+    "scenario" : "code128_wrinkle_wave",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "23_code128_defocus_blur.png",
+    "multi" : false,
+    "notes" : "3x3 高斯失焦模糊（模块 4px）。",
+    "scenario" : "code128_defocus_blur",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "24_code128_motion_blur.png",
+    "multi" : false,
+    "notes" : "水平 5 样本均值运动模糊，模拟手持拍摄抖动。",
+    "scenario" : "code128_motion_blur",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "反光",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "25_code128_glare.png",
+    "multi" : false,
+    "notes" : "条码中段局部高光核心 + 洗白晕边，覆盖部分条空。",
+    "scenario" : "code128_glare",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "遮挡污损",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "26_code128_shadow_gradient.png",
+    "multi" : false,
+    "notes" : "从左到右、从上到下的强光照梯度 + 轻微噪声，验证逐行阈值。",
+    "scenario" : "code128_shadow_gradient",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "遮挡污损",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "27_code128_occlusion_white.png",
+    "multi" : false,
+    "notes" : "上半部白色污损遮挡约 40% 条码高度与中段宽度，下半部保留完整扫描线。",
+    "scenario" : "code128_occlusion_white",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "遮挡污损",
+    "expect_no_decode" : false,
+    "expected" : [
+      "Code128-ROBUST-2026"
+    ],
+    "file" : "28_code128_occlusion_black.png",
+    "multi" : false,
+    "notes" : "下半部黑色污损遮挡左侧一段，顶部仍保留可扫描线。",
+    "scenario" : "code128_occlusion_black",
+    "symbology" : "Code 128"
+  },
+  {
+    "category" : "褶皱",
+    "expect_no_decode" : false,
+    "expected" : [
+      "4006381333931"
+    ],
+    "file" : "29_ean13_wrinkle_wave.png",
+    "multi" : false,
+    "notes" : "EAN-13 褶皱位移与折痕阴影，验证定长码制容错。",
+    "scenario" : "ean13_wrinkle_wave",
+    "symbology" : "EAN-13"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "CODE39-ROBUST"
+    ],
+    "file" : "30_code39_perspective.png",
+    "multi" : false,
+    "notes" : "Code 39 梯形透视，验证宽窄条比估计。",
+    "scenario" : "code39_perspective",
+    "symbology" : "Code 39"
+  },
+  {
+    "category" : "反光",
+    "expect_no_decode" : false,
+    "expected" : [
+      "12345678901231"
+    ],
+    "file" : "31_itf14_glare.png",
+    "multi" : false,
+    "notes" : "ITF-14 右侧局部强反光，验证低冗余条码的抗反光能力。",
+    "scenario" : "itf14_glare",
+    "symbology" : "ITF-14"
+  },
+  {
+    "category" : "低对比度",
+    "expect_no_decode" : false,
+    "expected" : [
+      "LOW-CONTRAST-1D"
+    ],
+    "file" : "32_code128_low_contrast_noise.png",
+    "multi" : false,
+    "notes" : "低对比度压缩到 38% 并叠加 ±6 噪声。",
+    "scenario" : "code128_low_contrast_noise",
+    "symbology" : "Code 128"
+  }
+]

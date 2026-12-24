@@ -1,0 +1,750 @@
+[
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "0123456789012345"
+    ],
+    "file" : "01_clean_v1_numeric.png",
+    "notes" : "Version 1 \/ EC M \/ Numeric 模式，10px 模块，4 模块静区。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "clean_v1_numeric_numeric"
+  },
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "HELLO-QR-2026"
+    ],
+    "file" : "02_clean_v2_alnum.png",
+    "notes" : "Version 2 \/ EC M \/ Alphanumeric 模式。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "clean_v2_alnum_alphanumeric"
+  },
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "https:\/\/example.com\/qcore\/scan?id=2026"
+    ],
+    "file" : "03_clean_v4_byte_url.png",
+    "notes" : "Version 4 \/ EC M \/ Byte 模式 URL。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "clean_v4_byte_url"
+  },
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "扫码识别测试-豆包办公-2026"
+    ],
+    "file" : "04_clean_v5_utf8_cn.png",
+    "notes" : "Version 5 \/ EC M \/ UTF-8 Byte 段 + ECI 26 中文文本。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "clean_v5_utf8_eci"
+  },
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "EC-LEVEL-L-2026"
+    ],
+    "file" : "05_ecl_L_v3.png",
+    "notes" : "Version 3 \/ EC L，验证低纠错等级格式信息解析。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "ecl_l_v3"
+  },
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "EC-LEVEL-Q-2026"
+    ],
+    "file" : "06_ecl_Q_v6.png",
+    "notes" : "Version 6 \/ EC Q，验证 Q 等级与版本 6 布局。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "ecl_q_v6"
+  },
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "EC-LEVEL-H-2026"
+    ],
+    "file" : "07_ecl_H_v6.png",
+    "notes" : "Version 6 \/ EC H，验证 H 等级与版本 6 布局。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "ecl_h_v6"
+  },
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "https:\/\/example.com\/v40-dense\/seg00-abcdefghijklmnopqrstuvwxyz0123456789\/seg01-abcdefghijklmnopqrstuvwxyz0123456789\/seg02-abcdefghijklmnopqrstuvwxyz0123456789\/seg03-abcdefghijklmnopqrstuvwxyz0123456789\/seg04-abcdefghijklmnopqrstuvwxyz0123456789\/seg05-abcdefghijklmnopqrstuvwxyz0123456789\/seg06-abcdefghijklmnopqrstuvwxyz0123456789\/seg07-abcdefghijklmnopqrstuvwxyz0123456789\/seg08-abcdefghijklmnopqrstuvwxyz0123456789\/seg09-abcdefghijklmnopqrstuvwxyz0123456789\/seg10-abcdefghijklmnopqrstuvwxyz0123456789\/seg11-abcdefghijklmnopqrstuvwxyz0123456789\/seg12-abcdefghijklmnopqrstuvwxyz0123456789\/seg13-abcdefghijklmnopqrstuvwxyz0123456789\/seg14-abcdefghijklmnopqrstuvwxyz0123456789\/seg15-abcdefghijklmnopqrstuvwxyz0123456789\/seg16-abcdefghijklmnopqrstuvwxyz0123456789\/seg17-abcdefghijklmnopqrstuvwxyz0123456789\/seg18-abcdefghijklmnopqrstuvwxyz0123456789\/seg19-abcdefghijklmnopqrstuvwxyz0123456789\/seg20-abcdefghijklmnopqrstuvwxyz0123456789\/seg21-abcdefghijklmnopqrstuvwxyz0123456789\/seg22-abcdefghijklmnopqrstuvwxyz0123456789\/seg23-abcdefghijklmnopqrstuvwxyz0123456789\/seg24-abcdefghijklmnopqrstuvwxyz0123456789\/"
+    ],
+    "file" : "08_clean_v40_dense.png",
+    "notes" : "Version 40（177x177）\/ EC M \/ 高密度 Byte 内容，覆盖最高版本、版本信息区与多块交织。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "clean_v40_dense"
+  },
+  {
+    "category" : "方向与极性",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-QR-2026"
+    ],
+    "file" : "09_inverted.png",
+    "notes" : "暗底亮码（反色），四周静区为深色背景。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_dark_bg"
+  },
+  {
+    "category" : "方向与极性",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "MIRRORED-QR-2026"
+    ],
+    "file" : "10_mirrored.png",
+    "notes" : "水平镜像二维码，验证镜像码字还原。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "mirrored_horizontal"
+  },
+  {
+    "category" : "方向与极性",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "ROTATED-23-DEGREES-2026"
+    ],
+    "file" : "11_rotated_23deg.png",
+    "notes" : "平面二维码顺时针旋转 23 度（双线性\/超采样抗锯齿）。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "rotated_23deg"
+  },
+  {
+    "category" : "方向与极性",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "ROTATED-180-DEGREES"
+    ],
+    "file" : "12_rotated_180deg.png",
+    "notes" : "倒置 180 度二维码。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "rotated_180deg"
+  },
+  {
+    "category" : "方向与极性",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "TIGHT-QUIET-ZONE-2"
+    ],
+    "file" : "13_quiet_zone_2.png",
+    "notes" : "仅 2 模块静区（低于标准 4 模块），验证近边缘定位图案检测。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "tight_quiet_zone_2"
+  },
+  {
+    "category" : "几何变形",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "PERSPECTIVE-OBLIQUE-2026"
+    ],
+    "file" : "14_perspective_oblique.png",
+    "notes" : "600x520 画幅上的中等强度透视梯形（上边较短，四角定位图案完整）。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "perspective_oblique"
+  },
+  {
+    "category" : "几何变形",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "PERSPECTIVE-SMALL-2026"
+    ],
+    "file" : "15_perspective_small.png",
+    "notes" : "340x280 小画幅 + 强透视 + 倾斜，模拟手机远距离斜拍。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "perspective_small"
+  },
+  {
+    "category" : "几何变形",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "CURVED-SURFACE-QR-2026"
+    ],
+    "file" : "16_curved_surface.png",
+    "notes" : "纸张弯曲导致四边向内抛物弯曲（12px 弓形畸变）。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "curved_surface_bow"
+  },
+  {
+    "category" : "遮挡与污损",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "OCCLUSION-WHITE-2026"
+    ],
+    "file" : "17_occlusion_white.png",
+    "notes" : "Version 4 \/ EC H，中心 16x16 模块不透明白色遮挡（约 23.5% 面积）。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "occlusion_center_white"
+  },
+  {
+    "category" : "遮挡与污损",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "OCCLUSION-BLACK-2026"
+    ],
+    "file" : "18_occlusion_black.png",
+    "notes" : "Version 4 \/ EC H，中心 16x16 模块不透明黑色遮挡（约 23.5% 面积）。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "occlusion_center_black"
+  },
+  {
+    "category" : "遮挡与污损",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "SHADOW-GRADIENT-QR-2026"
+    ],
+    "file" : "19_shadow_gradient.png",
+    "notes" : "从左上到右下递减的强阴影梯度并叠加低对比度压缩，模拟单侧背光。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "shadow_gradient_low_contrast"
+  },
+  {
+    "category" : "遮挡与污损",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "LOW-CONTRAST-NOISE-2026"
+    ],
+    "file" : "20_lowcontrast_noise_speckle.png",
+    "notes" : "低对比度（±12 噪声）+ 约 3% 黑白 3x3 污渍斑点。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "lowcontrast_noise_speckle"
+  },
+  {
+    "category" : "模糊",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "DEFOCUS-BLUR-QR-2026"
+    ],
+    "file" : "21_defocus_blur.png",
+    "notes" : "3 像素小模块 + 两次 3x3 高斯失焦模糊。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "defocus_blur_x2"
+  },
+  {
+    "category" : "模糊",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "MOTION-BLUR-QR-2026"
+    ],
+    "file" : "22_motion_blur.png",
+    "notes" : "水平 5 像素均值运动模糊（模拟手持拍摄抖动）。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "motion_blur_horizontal_r2"
+  },
+  {
+    "category" : "反光",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "SPECULAR-GLARE-DATA-2026"
+    ],
+    "file" : "23_glare_data_balanced.png",
+    "notes" : "数据区局部高光核心（饱和至 253）+ 洗白晕边，覆盖约 1\/4 数据区。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "specular_glare_data_area"
+  },
+  {
+    "category" : "反光",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "SPECULAR-GLARE-FINDER-2026"
+    ],
+    "file" : "24_glare_finder_edge_deep.png",
+    "notes" : "高光覆盖左上定位图案边缘，需要 Deep 档增强、开放外圈定位扫描与通道兜底。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "specular_glare_finder_edge"
+  },
+  {
+    "category" : "反光",
+    "cgimage_only" : true,
+    "expect_no_decode" : false,
+    "expected" : [
+      "COLOR-CHANNEL-GLARE-2026"
+    ],
+    "file" : "25_glare_color_channel_deep.png",
+    "notes" : "彩色反光模拟：亮度通道近似恒定（约 23），红通道保留 0\/77 对比，需 Deep 档 CGImage 单通道兜底。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Deep",
+    "budget_required_efforts" : "",
+    "scenario" : "color_channel_fallback"
+  },
+  {
+    "category" : "褶皱",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "WRINKLE-CREASE-ROBUSTNESS-2026"
+    ],
+    "file" : "26_wrinkle_crease_deep.png",
+    "notes" : "正弦褶皱位移场（振幅 0.70 模块）+ 横向折痕阴影（强度 0.55）。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "wrinkle_crease_shadow"
+  },
+  {
+    "category" : "远距离小码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "DISTANT-SMALL-QR-2026"
+    ],
+    "file" : "27_far_small_1080p.png",
+    "notes" : "1920x1080 画布中央，Version 2、1.8px 模块、±10 噪声。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "far_small_1080p_1_8px"
+  },
+  {
+    "category" : "远距离小码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "DISTANT-SMALL-BLUR-2026"
+    ],
+    "file" : "28_far_small_blur_deep.png",
+    "notes" : "1920x1080 画布中央，Version 2、2.0px 模块 + 3x3 失焦模糊。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "far_small_blur_2px"
+  },
+  {
+    "category" : "远距离小码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "FAR-LEFT-2026",
+      "FAR-RIGHT-2026"
+    ],
+    "file" : "29_far_small_multi_2codes.png",
+    "notes" : "1920x1080 画布左右各一个 Version 2、2.0px 小码 + ±8 噪声，多码模式。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "far_small_multi_two_codes"
+  },
+  {
+    "category" : "多码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "MULTI-TL",
+      "MULTI-TR",
+      "MULTI-BR",
+      "MULTI-BL"
+    ],
+    "file" : "30_multi_4_codes.png",
+    "notes" : "1000x1000 画幅四角各一个 Version 2 清晰码，验证多码检测与排序去重。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "multi_four_clean_codes"
+  },
+  {
+    "category" : "多码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "MIXED-UPRIGHT-2026",
+      "MIXED-ROTATED-2026"
+    ],
+    "file" : "31_multi_mixed_rotated.png",
+    "notes" : "1000x500 画幅左侧正向码 + 右侧旋转 18 度码，验证多码任意方向识别。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "multi_mixed_upright_rotated"
+  },
+  {
+    "category" : "负样本",
+    "cgimage_only" : false,
+    "expect_no_decode" : true,
+    "expected" : [
+
+    ],
+    "file" : "32_negative_blank.png",
+    "notes" : "纯白空白图片，不得产生任何检测或解码结果。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "",
+    "scenario" : "negative_blank_white"
+  },
+  {
+    "category" : "负样本",
+    "cgimage_only" : false,
+    "expect_no_decode" : true,
+    "expected" : [
+
+    ],
+    "file" : "33_negative_noise.png",
+    "notes" : "400x400 随机灰度噪声，验证不存在二维码误识别。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "",
+    "scenario" : "negative_random_noise"
+  },
+  {
+    "category" : "负样本",
+    "cgimage_only" : false,
+    "expect_no_decode" : true,
+    "expected" : [
+
+    ],
+    "file" : "34_negative_1d_barcode.png",
+    "notes" : "一维条码条纹图案；当前只支持 QR Code，不得误识别为 QR。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "",
+    "scenario" : "negative_1d_barcode"
+  },
+  {
+    "category" : "负样本",
+    "cgimage_only" : false,
+    "expect_no_decode" : true,
+    "expected" : [
+
+    ],
+    "file" : "35_negative_damaged_qr.png",
+    "notes" : "定位图案完整但数据区超过 70% 被随机破坏，超出 EC L 纠错能力；不得输出错误解码文本。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "",
+    "scenario" : "negative_damaged_beyond_rs"
+  },
+  {
+    "category" : "图片格式",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "JPEG-COMPRESSION-Q60-2026"
+    ],
+    "file" : "36_jpeg_q60_compression.jpg",
+    "notes" : "Version 4 \/ 5px 模块 PNG 转 JPEG（质量 0.60），验证有损压缩容忍度。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "jpeg_compression_q60"
+  },
+  {
+    "category" : "图片格式",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "JPEG-EXIF-ORIENTATION-2026"
+    ],
+    "file" : "37_jpeg_exif6.jpg",
+    "notes" : "JPEG 含 EXIF Orientation=6，像素存储为逆时针旋转 90 度，读取时自动校正方向。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "jpeg_exif_orientation_6"
+  },
+  {
+    "category" : "图片格式",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "PURE-BARCODE-MODE-2026"
+    ],
+    "file" : "38_pure_barcode_mode.png",
+    "notes" : "二维码无静区、紧贴四边；需开启 pureBarcode 选项解码。",
+    "pure_barcode" : true,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "pure_barcode_no_quiet_zone"
+  },
+  {
+    "category" : "基础编解码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "扫码😀-QCore-2026"
+    ],
+    "file" : "39_clean_emoji_utf8.png",
+    "notes" : "Version 4 \/ EC M \/ UTF-8 ECI 26 中英文与 emoji（非 BMP 代理对）混合文本。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "clean_utf8_non_bmp_emoji"
+  },
+  {
+    "category" : "方向与极性",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "MIRRORED-V10-2026"
+    ],
+    "file" : "40_mirrored_v10.png",
+    "notes" : "Version 10 水平镜像，覆盖多块交织 + 版本信息区在镜像方向解码。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "mirrored_version_10"
+  },
+  {
+    "category" : "真实场景",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-CAMERA-1080P-2026"
+    ],
+    "file" : "41_inverted_camera_1080p.png",
+    "notes" : "1080x1920 白色相机取景画面中央放置暗底亮码（296x296），模拟实时扫描 Auto 升级单码路径。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_camera_frame_1080p"
+  },
+  {
+    "category" : "方向与极性",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-ROTATED-23-2026"
+    ],
+    "file" : "42_inverted_rotated_23deg.png",
+    "notes" : "暗底亮码顺时针旋转 23 度，验证反色恢复与任意角度采样组合。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_rotated_23deg"
+  },
+  {
+    "category" : "几何变形",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-PERSPECTIVE-2026"
+    ],
+    "file" : "43_inverted_perspective_oblique.png",
+    "notes" : "600x520 中等透视梯形反色码，验证暗底亮码的透视采样恢复。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_perspective_oblique"
+  },
+  {
+    "category" : "遮挡与污损",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-LOW-CONTRAST-2026"
+    ],
+    "file" : "44_inverted_lowcontrast_noise.png",
+    "notes" : "暗底亮码低对比度（背景 60 \/ 模块 170）+ ±8 噪声，验证反色低对比度恢复。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_lowcontrast_noise"
+  },
+  {
+    "category" : "遮挡与污损",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-SHADOW-GRADIENT-2026"
+    ],
+    "file" : "45_inverted_shadow_gradient.png",
+    "notes" : "暗底亮码叠加从左上到右下的阴影梯度，验证反色码在单侧背光下的恢复。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Balanced,Deep",
+    "scenario" : "inverted_shadow_gradient"
+  },
+  {
+    "category" : "遮挡与污损",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-OCCLUSION-WHITE-2026"
+    ],
+    "file" : "46_inverted_occlusion_white.png",
+    "notes" : "Version 4 \/ EC H 反色码中心 16x16 模块白色遮挡，验证暗底亮码的遮挡擦除恢复。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_occlusion_center_white"
+  },
+  {
+    "category" : "遮挡与污损",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-OCCLUSION-BLACK-2026"
+    ],
+    "file" : "47_inverted_occlusion_black.png",
+    "notes" : "Version 4 \/ EC H 反色码中心 16x16 模块黑色遮挡，验证暗底亮码的遮挡擦除恢复。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_occlusion_center_black"
+  },
+  {
+    "category" : "模糊",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-DEFOCUS-BLUR-2026"
+    ],
+    "file" : "48_inverted_defocus_blur.png",
+    "notes" : "4 像素模块暗底亮码 + 3x3 失焦模糊，验证反色码模糊恢复。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_defocus_blur"
+  },
+  {
+    "category" : "图片格式",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "INVERTED-JPEG-Q60-2026"
+    ],
+    "file" : "49_inverted_jpeg_q60.jpg",
+    "notes" : "暗底亮码 PNG 转 JPEG（质量 0.60），验证反色码有损压缩容忍度。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_jpeg_compression_q60"
+  },
+  {
+    "category" : "多码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "MIXED-NORMAL-POLARITY-2026",
+      "MIXED-INVERTED-POLARITY-2026"
+    ],
+    "file" : "50_mixed_polarity_multi_2codes.png",
+    "notes" : "900x420 画幅左侧正向码 + 右侧暗底亮码，验证多码模式同时识别两种极性。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "multi_mixed_polarity_two_codes"
+  },
+  {
+    "category" : "远距离小码",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "FAR-INVERTED-1080P-2026"
+    ],
+    "file" : "51_inverted_far_small_1080p.png",
+    "notes" : "1920x1080 亮色画面中央约 99px 暗底亮码 + ±5 噪声，模拟远距离拍摄反色码。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "inverted_far_small_1080p"
+  },
+  {
+    "category" : "真实场景",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "NORMAL-ON-DARK-SCENE-2026"
+    ],
+    "file" : "52_normal_on_dark_scene_1080p.png",
+    "notes" : "1080x1920 暗色环境（背景 30）中放置正常亮底二维码卡片，验证暗场亮码识别。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "normal_qr_on_dark_scene_1080p"
+  },
+  {
+    "category" : "真实场景",
+    "cgimage_only" : false,
+    "expect_no_decode" : false,
+    "expected" : [
+      "http:\/\/www.caroltech.cn\/BridgeManage\/index.html?code=021QPGLS&id=3572"
+    ],
+    "file" : "53_real_bridge_photo.jpg",
+    "notes" : "用户相册实拍桥梁管理二维码照片（768x1024，iPhone 6 Plus），验证相册选图与真实照片二维码识别耗时。",
+    "pure_barcode" : false,
+    "recommended_efforts" : "Fast,Balanced,Deep",
+    "budget_required_efforts" : "Fast,Balanced,Deep",
+    "scenario" : "real_bridge_photo_album"
+  }
+]

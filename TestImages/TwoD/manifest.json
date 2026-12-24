@@ -1,0 +1,314 @@
+[
+  {
+    "category" : "基础二维码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "PDF417-TEST-2026"
+    ],
+    "expected_type" : "PDF417",
+    "file" : "01_pdf417_clean.png",
+    "multi" : false,
+    "notes" : "PDF417 正放清晰图，含白色静区。",
+    "scenario" : "pdf417_clean",
+    "symbology" : "PDF417"
+  },
+  {
+    "category" : "基础二维码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "DM-TEST-2026"
+    ],
+    "expected_type" : "DataMatrix",
+    "file" : "02_datamatrix_clean.png",
+    "multi" : false,
+    "notes" : "Data Matrix ECC200（16x16）正放清晰图，含 4 模块白色静区。",
+    "scenario" : "datamatrix_clean",
+    "symbology" : "Data Matrix"
+  },
+  {
+    "category" : "基础二维码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "AZTEC-TEST-2026"
+    ],
+    "expected_type" : "Aztec",
+    "file" : "03_aztec_clean.png",
+    "multi" : false,
+    "notes" : "Aztec 正放清晰图，含白色静区。",
+    "scenario" : "aztec_clean",
+    "symbology" : "Aztec"
+  },
+  {
+    "category" : "旋转",
+    "expect_no_decode" : false,
+    "expected" : [
+      "PDF417-TEST-2026"
+    ],
+    "expected_type" : "PDF417",
+    "file" : "04_pdf417_rotated_90deg.png",
+    "multi" : false,
+    "notes" : "正放清晰图顺时针旋转 90 度，验证方向鲁棒性。",
+    "scenario" : "pdf417_rotated_90deg",
+    "symbology" : "PDF417"
+  },
+  {
+    "category" : "旋转",
+    "expect_no_decode" : false,
+    "expected" : [
+      "DM-TEST-2026"
+    ],
+    "expected_type" : "DataMatrix",
+    "file" : "05_datamatrix_rotated_90deg.png",
+    "multi" : false,
+    "notes" : "正放清晰图顺时针旋转 90 度，验证方向鲁棒性。",
+    "scenario" : "datamatrix_rotated_90deg",
+    "symbology" : "Data Matrix"
+  },
+  {
+    "category" : "旋转",
+    "expect_no_decode" : false,
+    "expected" : [
+      "AZTEC-TEST-2026"
+    ],
+    "expected_type" : "Aztec",
+    "file" : "06_aztec_rotated_90deg.png",
+    "multi" : false,
+    "notes" : "正放清晰图顺时针旋转 90 度，验证方向鲁棒性。",
+    "scenario" : "aztec_rotated_90deg",
+    "symbology" : "Aztec"
+  },
+  {
+    "category" : "负样本",
+    "expect_no_decode" : true,
+    "expected" : [
+
+    ],
+    "expected_type" : "",
+    "file" : "07_negative_blank.png",
+    "multi" : false,
+    "notes" : "纯白空白图，应返回未找到。",
+    "scenario" : "negative_blank",
+    "symbology" : "无"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "PDF417-ROBUST-2026"
+    ],
+    "expected_type" : "PDF417",
+    "file" : "08_pdf417_skew_15deg.png",
+    "multi" : false,
+    "notes" : "15 度细粒度歪斜，验证斜角检测。",
+    "scenario" : "pdf417_skew_15deg",
+    "symbology" : "PDF417"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "DM-ROBUST-2026"
+    ],
+    "expected_type" : "DataMatrix",
+    "file" : "09_datamatrix_skew_25deg.png",
+    "multi" : false,
+    "notes" : "Data Matrix 25 度旋转。",
+    "scenario" : "datamatrix_skew_25deg",
+    "symbology" : "Data Matrix"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "AZTEC-ROBUST-2026"
+    ],
+    "expected_type" : "Aztec",
+    "file" : "10_aztec_perspective.png",
+    "multi" : false,
+    "notes" : "Aztec 梯形透视 + 轻微错切。",
+    "scenario" : "aztec_perspective",
+    "symbology" : "Aztec"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "PDF417-ROBUST-2026"
+    ],
+    "expected_type" : "PDF417",
+    "file" : "11_pdf417_perspective.png",
+    "multi" : false,
+    "notes" : "PDF417 梯形透视，行高与列宽不均匀。",
+    "scenario" : "pdf417_perspective",
+    "symbology" : "PDF417"
+  },
+  {
+    "category" : "褶皱",
+    "expect_no_decode" : false,
+    "expected" : [
+      "DM-ROBUST-2026"
+    ],
+    "expected_type" : "DataMatrix",
+    "file" : "12_datamatrix_wrinkle_crease.png",
+    "multi" : false,
+    "notes" : "Data Matrix 正弦褶皱位移 + 横向折痕阴影。",
+    "scenario" : "datamatrix_wrinkle_crease",
+    "symbology" : "Data Matrix"
+  },
+  {
+    "category" : "褶皱",
+    "expect_no_decode" : false,
+    "expected" : [
+      "AZTEC-ROBUST-2026"
+    ],
+    "expected_type" : "Aztec",
+    "file" : "13_aztec_wrinkle_crease.png",
+    "multi" : false,
+    "notes" : "Aztec 褶皱位移 + 折痕阴影。",
+    "scenario" : "aztec_wrinkle_crease",
+    "symbology" : "Aztec"
+  },
+  {
+    "category" : "模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "PDF417-ROBUST-2026"
+    ],
+    "expected_type" : "PDF417",
+    "file" : "14_pdf417_defocus_blur.png",
+    "multi" : false,
+    "notes" : "PDF417 3x3 高斯失焦模糊。",
+    "scenario" : "pdf417_defocus_blur",
+    "symbology" : "PDF417"
+  },
+  {
+    "category" : "模糊",
+    "expect_no_decode" : false,
+    "expected" : [
+      "DM-ROBUST-2026"
+    ],
+    "expected_type" : "DataMatrix",
+    "file" : "15_datamatrix_motion_blur.png",
+    "multi" : false,
+    "notes" : "Data Matrix 水平 5 样本运动模糊。",
+    "scenario" : "datamatrix_motion_blur",
+    "symbology" : "Data Matrix"
+  },
+  {
+    "category" : "反光",
+    "expect_no_decode" : false,
+    "expected" : [
+      "AZTEC-ROBUST-2026"
+    ],
+    "expected_type" : "Aztec",
+    "file" : "16_aztec_glare.png",
+    "multi" : false,
+    "notes" : "Aztec 局部高光核心与洗白晕边。",
+    "scenario" : "aztec_glare",
+    "symbology" : "Aztec"
+  },
+  {
+    "category" : "遮挡污损",
+    "expect_no_decode" : false,
+    "expected" : [
+      "DM-ROBUST-2026"
+    ],
+    "expected_type" : "DataMatrix",
+    "file" : "17_datamatrix_shadow_gradient.png",
+    "multi" : false,
+    "notes" : "Data Matrix 强阴影梯度 + 轻微噪声。",
+    "scenario" : "datamatrix_shadow_gradient",
+    "symbology" : "Data Matrix"
+  },
+  {
+    "category" : "低对比度",
+    "expect_no_decode" : false,
+    "expected" : [
+      "PDF417-ROBUST-2026"
+    ],
+    "expected_type" : "PDF417",
+    "file" : "18_pdf417_low_contrast_noise.png",
+    "multi" : false,
+    "notes" : "PDF417 低对比度 42% + ±5 噪声。",
+    "scenario" : "pdf417_low_contrast_noise",
+    "symbology" : "PDF417"
+  },
+  {
+    "category" : "遮挡污损",
+    "expect_no_decode" : false,
+    "expected" : [
+      "AZTEC-ROBUST-2026"
+    ],
+    "expected_type" : "Aztec",
+    "file" : "19_aztec_occlusion_white.png",
+    "multi" : false,
+    "notes" : "Aztec 数据区局部白色遮挡，验证纠错恢复。",
+    "scenario" : "aztec_occlusion_white",
+    "symbology" : "Aztec"
+  },
+  {
+    "category" : "多码",
+    "expect_no_decode" : false,
+    "expected" : [
+      "PDF417-ROBUST-2026",
+      "AZTEC-ROBUST-2026"
+    ],
+    "file" : "20_multi_pdf417_aztec.png",
+    "multi" : true,
+    "notes" : "同一画幅横向并排 PDF417 与 Aztec，multi=YES 应返回两个结果。",
+    "scenario" : "multi_pdf417_aztec",
+    "symbology" : "PDF417 + Aztec"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "DM-ROBUST-2026"
+    ],
+    "expected_type" : "DataMatrix",
+    "file" : "21_datamatrix_barrel_distortion.png",
+    "multi" : false,
+    "notes" : "Data Matrix 非线性桶形扭曲，模块行列间距随位置缓变。",
+    "scenario" : "datamatrix_barrel_distortion",
+    "symbology" : "Data Matrix"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "AZTEC-ROBUST-2026"
+    ],
+    "expected_type" : "Aztec",
+    "file" : "22_aztec_barrel_distortion.png",
+    "multi" : false,
+    "notes" : "Aztec 非线性桶形扭曲，定位环与模块均发生几何变形。",
+    "scenario" : "aztec_barrel_distortion",
+    "symbology" : "Aztec"
+  },
+  {
+    "category" : "几何变形",
+    "expect_no_decode" : false,
+    "expected" : [
+      "PDF417-ROBUST-2026"
+    ],
+    "expected_type" : "PDF417",
+    "file" : "23_pdf417_barrel_distortion.png",
+    "multi" : false,
+    "notes" : "PDF417 桶形扭曲，行边界与列宽轻微弯曲。",
+    "scenario" : "pdf417_barrel_distortion",
+    "symbology" : "PDF417"
+  },
+  {
+    "category" : "遮挡污损",
+    "expect_no_decode" : false,
+    "expected" : [
+      "DM-ROBUST-2026"
+    ],
+    "expected_type" : "DataMatrix",
+    "file" : "24_datamatrix_occlusion_white.png",
+    "multi" : false,
+    "notes" : "Data Matrix 内部局部白色污损，验证 ECC200 纠错恢复。",
+    "scenario" : "datamatrix_occlusion_white",
+    "symbology" : "Data Matrix"
+  }
+]
