@@ -318,7 +318,65 @@ private fun textIsPlausible(text: String, type: QC1DBarcodeType): Boolean {
     return text.length >= minLength
 }
 
-/** 沿候选自身朝向做 4 条平行线复核，过滤斜线偶然误检。 */
+/**
+ * 对扫描线做局部均值与标准差对比度归一化，抑制强光照梯度并保留条空边缘。
+ * @param line 原始扫描线。
+ * @param length 样本数。
+ * @param scratch 输出缓冲，长度至少为 length。
+ * @return 局部归一化成功返回 true。
+ */
+private fun normalizeLine(line: ByteArray, length: Int, scratch: ByteArray): Boolean {
+    if (length < 16 || scratch.size < length) return false
+    var half = length / 48
+    if (half < 16) half = 16
+    if (half > 64) half = 64
+    // 用局部均值与标准差做亮度压平：均匀背景直接输出白色，条空区按局部对比度拉伸，
+    // 同时避免把背景压成灰色后引入阈值噪声。
+    var sum = 0L
+    var sumsq = 0.0
+    var count = 0
+    var i = 0
+    while (i <= half && i < length) {
+        val v = line[i].toInt() and 0xFF
+        sum += v
+        sumsq += v.toDouble() * v.toDouble()
+        count++
+        i++
+    }
+    for (idx in 0 until length) {
+        val mean = if (count > 0) (sum / count).toInt() else 128
+        val variance = if (count > 0) sumsq / count - mean.toDouble() * mean.toDouble() else 0.0
+        val stddev = if (variance > 0.0) sqrt(variance) else 0.0
+        if (stddev < 8.0) {
+            scratch[idx] = 255.toByte()
+        } else {
+            var scale = 110.0 / (stddev + 1.0)
+            if (scale < 1.0) scale = 1.0
+            if (scale > 6.0) scale = 6.0
+            var v = round(128.0 + ((line[idx].toInt() and 0xFF) - mean) * scale).toInt()
+            if (v < 0) v = 0
+            if (v > 255) v = 255
+            scratch[idx] = v.toByte()
+        }
+        val add = idx + half + 1
+        if (add < length) {
+            val v = line[add].toInt() and 0xFF
+            sum += v
+            sumsq += v.toDouble() * v.toDouble()
+            count++
+        }
+        val remove = idx - half
+        if (remove >= 0) {
+            val v = line[remove].toInt() and 0xFF
+            sum -= v
+            sumsq -= v.toDouble() * v.toDouble()
+            count--
+        }
+    }
+    return true
+}
+
+/** 沿候选自身朝向做 4 条平行线复核，过滤斜线偶然误检；同时覆盖渐变阴影下的局部对比度归一化。 */
 private fun verifyCandidate(
     candidate: QC1DPendingCandidate,
     gray: QCGrayImage
@@ -339,6 +397,7 @@ private fun verifyCandidate(
     val lineLength = span + margin * 2
     val singleMask = QC1DBarcodeTypeMask.bitOf(candidate.result.symbology)
     val offsets = doubleArrayOf(halfHeight * 0.35, -halfHeight * 0.35, halfHeight * 0.7, -halfHeight * 0.7)
+    val scratch = ByteArray(lineLength)
     for (offset in offsets) {
         val startX = candidate.originX + candidate.dx * (candidate.spanStart - margin) + nx * offset
         val startY = candidate.originY + candidate.dy * (candidate.spanStart - margin) + ny * offset
@@ -346,19 +405,23 @@ private fun verifyCandidate(
         for (i in 0 until lineLength) {
             line[i] = grayAt(gray, startX + candidate.dx * i, startY + candidate.dy * i).toByte()
         }
-        val lineRuns = qc1DExtractRuns(line)
-        if (lineRuns.count < 19) continue
-        var bestIndex = -1
-        var bestDistance = Int.MAX_VALUE
-        for (index in 0 until lineRuns.count) {
-            if (!lineRuns.isBlack[index] || !hasQuietZone(lineRuns, index)) continue
-            val dist = abs(lineRuns.starts[index] - margin)
-            if (dist < bestDistance) { bestDistance = dist; bestIndex = index }
+        // 第一条通路用原始 Otsu 阈值；失败后对平行线做局部对比度归一化再试一次，
+        // 覆盖强阴影/渐变下暗侧条空被吞掉的情况。复核只在候选已出现两次后触发，兜底代价可控。
+        for (pass in 0 until 2) {
+            if (pass == 1) {
+                if (!normalizeLine(line, lineLength, scratch)) break
+            }
+            val source = if (pass == 0) line else scratch
+            val lineRuns = qc1DExtractRuns(source)
+            if (lineRuns.count < 19) continue
+            // 在平行线上按静区闸门尝试所有候选起点：像素级弯曲/桶形畸变会让各行的
+            // 起始位置产生数像素到数十像素偏移，固定单点复核会漏掉正确起点。
+            for (index in 0 until lineRuns.count) {
+                if (!lineRuns.isBlack[index] || !hasQuietZone(lineRuns, index)) continue
+                val dec = qc1DDecodeAtIndex(lineRuns.widths, lineRuns.count, index, singleMask) ?: continue
+                if (dec.type == candidate.result.symbology && dec.text == candidate.result.text) return true
+            }
         }
-        val tolerance = maxOf(8, span / 8)
-        if (bestIndex < 0 || bestDistance > tolerance) continue
-        val dec = qc1DDecodeAtIndex(lineRuns.widths, lineRuns.count, bestIndex, singleMask) ?: continue
-        if (dec.type == candidate.result.symbology && dec.text == candidate.result.text) return true
     }
     return false
 }
@@ -403,9 +466,10 @@ private fun appendUniqueResult(
     return out.size >= maxResults
 }
 
-/** 对一条扫描线的正向与反向依次解码。 */
-private fun decodeLine(
-    line: ByteArray,
+/** 对已提取的条空序列执行正向与反向解码。 */
+private fun decodeExtractedRuns(
+    runs: QC1DRuns,
+    lineLength: Int,
     originX: Double,
     originY: Double,
     dx: Double,
@@ -416,19 +480,18 @@ private fun decodeLine(
     pending: MutableMap<String, QC1DPendingCandidate>,
     maxResults: Int
 ): Boolean {
-    val runs = qc1DExtractRuns(line)
     if (runs.count < 19) return false
     val directions = listOf(
         Triple(runs, originX, originY),
         Triple(
             QC1DRuns(
                 IntArray(runs.count) { runs.widths[runs.count - 1 - it] },
-                IntArray(runs.count) { line.size - runs.starts[runs.count - 1 - it] - runs.widths[runs.count - 1 - it] },
+                IntArray(runs.count) { lineLength - runs.starts[runs.count - 1 - it] - runs.widths[runs.count - 1 - it] },
                 BooleanArray(runs.count) { runs.isBlack[runs.count - 1 - it] },
                 runs.count
             ),
-            originX + dx * (line.size - 1),
-            originY + dy * (line.size - 1)
+            originX + dx * (lineLength - 1),
+            originY + dy * (lineLength - 1)
         )
     )
     for ((dirIdx, dir) in directions.withIndex()) {
@@ -473,8 +536,33 @@ private fun decodeLine(
     return false
 }
 
-/** 优先水平与垂直、其余每 10° 递增的 18 个扫描角度。 */
-private val QC1D_ANGLE_ORDER = intArrayOf(0, 90, 10, 20, 30, 40, 50, 60, 70, 80, 100, 110, 120, 130, 140, 150, 160, 170)
+/** 对一条扫描线的正向与反向依次解码；Otsu 失败后再走局部均值归一化兜底。 */
+private fun decodeLine(
+    line: ByteArray,
+    scratch: ByteArray,
+    originX: Double,
+    originY: Double,
+    dx: Double,
+    dy: Double,
+    mask: Int,
+    gray: QCGrayImage,
+    out: MutableList<QC1DResult>,
+    pending: MutableMap<String, QC1DPendingCandidate>,
+    maxResults: Int
+): Boolean {
+    val runs = qc1DExtractRuns(line)
+    if (decodeExtractedRuns(runs, line.size, originX, originY, dx, dy, mask, gray, out, pending, maxResults)) {
+        return true
+    }
+    // 正常 Otsu 阈值失败后再走局部均值归一化兜底：强阴影/渐变场景同一行左右对比度差异大，
+    // 全局阈值会把暗侧条空吞掉；兜底只在失败路径执行，不影响正常扫码耗时。
+    if (!normalizeLine(line, line.size, scratch)) return false
+    val normalizedRuns = qc1DExtractRuns(scratch)
+    return decodeExtractedRuns(normalizedRuns, line.size, originX, originY, dx, dy, mask, gray, out, pending, maxResults)
+}
+
+/** 优先水平/垂直，先 10° 粗扫再 5° 细扫；反向解码覆盖 180° 旋转，仅需覆盖 0..90° 线方向。 */
+private val QC1D_ANGLE_ORDER = intArrayOf(0, 90, 10, 20, 30, 40, 50, 60, 70, 80, 5, 15, 25, 35, 45, 55, 65, 75, 85)
 
 /**
  * 在灰度图中扫描全部一维码。
@@ -490,6 +578,7 @@ fun qc1DScanGray(gray: QCGrayImage, options: QC1DOptions = QC1DOptions()): List<
     val halfDiagonal = hypot(gray.width.toDouble(), gray.height.toDouble()) * 0.5 + 2.0
     val lineLength = ceil(halfDiagonal * 2.0).toInt() + 1
     val lineStep = (minOf(gray.width, gray.height) / 80).coerceIn(3, 8)
+    val scratch = ByteArray(lineLength)
     val cx = gray.width * 0.5
     val cy = gray.height * 0.5
     val out = mutableListOf<QC1DResult>()
@@ -516,7 +605,7 @@ fun qc1DScanGray(gray: QCGrayImage, options: QC1DOptions = QC1DOptions()): List<
                 val py = originY + dy * i
                 line[i] = grayAt(gray, px, py).toByte()
             }
-            if (decodeLine(line, originX, originY, dx, dy, mask, gray, out, pending, maxResults)) {
+            if (decodeLine(line, scratch, originX, originY, dx, dy, mask, gray, out, pending, maxResults)) {
                 finished = true
                 break
             }
