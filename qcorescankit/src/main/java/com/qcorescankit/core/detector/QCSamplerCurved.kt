@@ -13,6 +13,7 @@ import com.qcorescankit.core.imageproc.*
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -281,15 +282,16 @@ fun qcSampleCurvedDenseCoons(
     )
 }
 
+/** 33 站点轴向拟合得到的四条外边界。 */
+private class QCSmoothBoundary(
+    val top: Array<QCPoint>, val bottom: Array<QCPoint>,
+    val left: Array<QCPoint>, val right: Array<QCPoint>
+)
+
 /**
- * 33 站点轴向拟合曲面采样：按图像轴向扫描四条边，拟合切比雪夫多项式并抑制数据区凹陷，
- * 再以 Coons 拼接与可分离残差投影兜底大曲面、波浪与褶皱形变。
+ * 按图像轴向扫描四条边，拟合切比雪夫多项式并抑制数据区凹陷，输出 33 站点外边界。
  */
-fun qcSampleCurvedSmoothPoly(
-    gray: QCGrayImage?, bm: QCBitMatrix?, integ: QCIntegralImage?,
-    set: QCFinderPatternSet, dim: Int, baseH: QCTransform, outQuad: QCQuad?
-): QCQRDecoded? {
-    if (!qcTransformIsValid(baseH) || bm == null) return null
+private fun qcTraceSmoothCurvedBoundary(bm: QCBitMatrix, set: QCFinderPatternSet, dim: Int): QCSmoothBoundary? {
     val bw = bm.width; val bh = bm.height
     if (bw <= 0 || bh <= 0) return null
     val bits = bm.bits
@@ -493,11 +495,27 @@ fun qcSampleCurvedSmoothPoly(
     left[outStations - 1] = bottom[0]
     right[0] = top[outStations - 1]
     right[outStations - 1] = bottom[outStations - 1]
+    return QCSmoothBoundary(top, bottom, left, right)
+}
+
+/**
+ * 33 站点轴向拟合曲面采样：按图像轴向扫描四条边，拟合切比雪夫多项式并抑制数据区凹陷，
+ * 再以 Coons 拼接与可分离残差投影兜底大曲面、波浪与褶皱形变。
+ */
+fun qcSampleCurvedSmoothPoly(
+    gray: QCGrayImage?, bm: QCBitMatrix?, integ: QCIntegralImage?,
+    set: QCFinderPatternSet, dim: Int, baseH: QCTransform, outQuad: QCQuad?
+): QCQRDecoded? {
+    if (!qcTransformIsValid(baseH) || bm == null) return null
+    val boundary = qcTraceSmoothCurvedBoundary(bm, set, dim) ?: return null
+    val top = boundary.top; val bottom = boundary.bottom
+    val left = boundary.left; val right = boundary.right
+    val d = dim.toDouble()
 
     qcTryCurvedCoonsGrid(gray, bm, integ, dim, top, bottom, left, right, outQuad)?.let { return it }
 
     // 可分离残差投影：上下边残差只沿水平参数传播、左右边残差只沿垂直参数传播。
-    val n = outStations
+    val n = top.size
     val proj: (Double, Double) -> QCPoint = { u, v ->
         val su = (u / d).coerceIn(0.0, 1.0)
         val sv = (v / d).coerceIn(0.0, 1.0)
@@ -529,4 +547,199 @@ fun qcSampleCurvedSmoothPoly(
         QCPoint(x, y)
     }
     return qcSampleAndDecode(gray, bm, integ, dim, proj, outQuad)
+}
+
+// ---------------------------------------------------------------------------
+// 局部控制网格 / 正则化 TPS 采样
+// ---------------------------------------------------------------------------
+
+private const val QC_TPS_MAX_CTRL = 36
+private const val QC_TPS_MAX_DIM = 39
+private const val QC_TPS_BOUNDARY_STATIONS = 17
+
+/** 正则化薄板样条模型：归一化控制点、径向基权重与仿射系数。 */
+private class QCTPSModel {
+    var n = 0
+    val cu = DoubleArray(QC_TPS_MAX_CTRL)
+    val cv = DoubleArray(QC_TPS_MAX_CTRL)
+    val tx = DoubleArray(QC_TPS_MAX_CTRL)
+    val ty = DoubleArray(QC_TPS_MAX_CTRL)
+    val wx = DoubleArray(QC_TPS_MAX_CTRL)
+    val wy = DoubleArray(QC_TPS_MAX_CTRL)
+    val ax = DoubleArray(3)
+    val ay = DoubleArray(3)
+}
+
+/** TPS 径向基核 φ(r) = r² ln r（r=0 时为 0）。 */
+private fun qcTPSKernel(r2: Double): Double =
+    if (r2 < 1e-12) 0.0 else 0.5 * r2 * ln(r2)
+
+/** 求解正则化 TPS 线性系统 K w + P a = t，Pᵀ w = 0。 */
+private fun qcTPSSolve(model: QCTPSModel, lambda: Double): Boolean {
+    val n = model.n
+    val sz = n + 3
+    if (n < 3 || sz > QC_TPS_MAX_DIM) return false
+    val a = Array(QC_TPS_MAX_DIM) { DoubleArray(QC_TPS_MAX_DIM + 2) }
+
+    for (i in 0 until n) {
+        for (j in 0 until n) {
+            val du = model.cu[i] - model.cu[j]
+            val dv = model.cv[i] - model.cv[j]
+            a[i][j] = qcTPSKernel(du * du + dv * dv)
+        }
+        a[i][i] += lambda
+        a[i][n] = 1.0
+        a[i][n + 1] = model.cu[i]
+        a[i][n + 2] = model.cv[i]
+        a[i][sz] = model.tx[i]
+        a[i][sz + 1] = model.ty[i]
+    }
+    for (i in 0 until n) {
+        a[n][i] = 1.0
+        a[n + 1][i] = model.cu[i]
+        a[n + 2][i] = model.cv[i]
+    }
+
+    for (col in 0 until sz) {
+        var pivot = col
+        var pv = abs(a[col][col])
+        for (r in col + 1 until sz) {
+            val v = abs(a[r][col])
+            if (v > pv) { pv = v; pivot = r }
+        }
+        if (pv < 1e-12) return false
+        if (pivot != col) {
+            for (c in col..sz + 1) {
+                val tmp = a[col][c]; a[col][c] = a[pivot][c]; a[pivot][c] = tmp
+            }
+        }
+        val div = a[col][col]
+        for (c in col..sz + 1) a[col][c] /= div
+        for (r in 0 until sz) {
+            if (r == col) continue
+            val f = a[r][col]
+            if (f == 0.0) continue
+            for (c in col..sz + 1) a[r][c] -= f * a[col][c]
+        }
+    }
+
+    for (i in 0 until n) {
+        model.wx[i] = a[i][sz]
+        model.wy[i] = a[i][sz + 1]
+    }
+    model.ax[0] = a[n][sz]; model.ax[1] = a[n + 1][sz]; model.ax[2] = a[n + 2][sz]
+    model.ay[0] = a[n][sz + 1]; model.ay[1] = a[n + 1][sz + 1]; model.ay[2] = a[n + 2][sz + 1]
+    return true
+}
+
+/** 计算 TPS 模型在归一化模块坐标 (u, v) 处的图像坐标。 */
+private fun qcTPSEval(model: QCTPSModel, u: Double, v: Double): QCPoint {
+    var x = model.ax[0] + model.ax[1] * u + model.ax[2] * v
+    var y = model.ay[0] + model.ay[1] * u + model.ay[2] * v
+    for (i in 0 until model.n) {
+        val du = u - model.cu[i]
+        val dv = v - model.cv[i]
+        val k = qcTPSKernel(du * du + dv * dv)
+        x += model.wx[i] * k
+        y += model.wy[i] * k
+    }
+    return QCPoint(x, y)
+}
+
+/** 追加一个模块坐标控制点（内部转换为归一化坐标）。 */
+private fun qcTPSAddCtrl(model: QCTPSModel, dim: Int, u: Double, v: Double, p: QCPoint) {
+    if (model.n >= QC_TPS_MAX_CTRL || dim <= 0) return
+    val i = model.n++
+    model.cu[i] = u / dim.toDouble()
+    model.cv[i] = v / dim.toDouble()
+    model.tx[i] = p.x
+    model.ty[i] = p.y
+}
+
+/** 用 33 站点平滑边界构建局部控制网格并执行正则化 TPS 逆映射采样。 */
+private fun qcTryCurvedTPSWithBoundary(
+    gray: QCGrayImage?, bm: QCBitMatrix?, integ: QCIntegralImage?, dim: Int,
+    top: Array<QCPoint>, bottom: Array<QCPoint>, left: Array<QCPoint>, right: Array<QCPoint>,
+    avgMS: Double, brAlign: QCPoint, brAlignFound: Boolean, useAlign: Boolean, outQuad: QCQuad?
+): QCQRDecoded? {
+    if (avgMS <= 0.0 || dim < 21) return null
+    val stations = 33; val ctrlPerEdge = 9; val ctrlStep = 4
+    val d = dim.toDouble()
+    val model = QCTPSModel()
+
+    // 33 站点平滑边界等间隔取 9 个控制点（0,4,...,32）。
+    for (k in 0 until ctrlPerEdge) {
+        val i = k * ctrlStep
+        val t = i.toDouble() / (stations - 1).toDouble()
+        qcTPSAddCtrl(model, dim, t * d, 0.0, top[i])
+        qcTPSAddCtrl(model, dim, t * d, d, bottom[i])
+    }
+    for (k in 1 until ctrlPerEdge - 1) {
+        val i = k * ctrlStep
+        val t = i.toDouble() / (stations - 1).toDouble()
+        qcTPSAddCtrl(model, dim, 0.0, t * d, left[i])
+        qcTPSAddCtrl(model, dim, d, t * d, right[i])
+    }
+
+    if (useAlign && brAlignFound && dim >= 25) {
+        var minX = top[0].x; var maxX = top[stations - 1].x
+        var minY = top[0].y; var maxY = bottom[0].y
+        for (i in 0 until stations) {
+            minX = min(minX, min(min(top[i].x, bottom[i].x), min(left[i].x, right[i].x)))
+            maxX = max(maxX, max(max(top[i].x, bottom[i].x), max(left[i].x, right[i].x)))
+            minY = min(minY, min(min(top[i].y, bottom[i].y), min(left[i].y, right[i].y)))
+            maxY = max(maxY, max(max(top[i].y, bottom[i].y), max(left[i].y, right[i].y)))
+        }
+        val margin = 1.5 * avgMS
+        if (brAlign.x >= minX - margin && brAlign.x <= maxX + margin &&
+            brAlign.y >= minY - margin && brAlign.y <= maxY + margin
+        ) {
+            qcTPSAddCtrl(model, dim, d - 6.5, d - 6.5, brAlign)
+        }
+    }
+
+    // 归一化坐标下控制点间距约 0.1~1，lambda=1e-4 只平滑极小观测抖动。
+    if (!qcTPSSolve(model, 1e-4)) return null
+    val corners = arrayOf(
+        qcTPSEval(model, 0.0, 0.0), qcTPSEval(model, 1.0, 0.0),
+        qcTPSEval(model, 1.0, 1.0), qcTPSEval(model, 0.0, 1.0)
+    )
+    for (c in corners) if (!c.x.isFinite() || !c.y.isFinite()) return null
+    val center = qcTPSEval(model, 0.5, 0.5)
+    if (!center.x.isFinite() || !center.y.isFinite()) return null
+
+    val proj: QCProjection = { u, v ->
+        val un = (u / d).coerceIn(-0.02, 1.02)
+        val vn = (v / d).coerceIn(-0.02, 1.02)
+        qcTPSEval(model, un, vn)
+    }
+    return qcSampleAndDecode(gray, bm, integ, dim, proj, outQuad)
+}
+
+/**
+ * 局部控制网格 / TPS 曲面兜底：使用轴向扫描 + 鲁棒多项式拟合的 33 站点外边界构建正则化 TPS；
+ * 先尝试带右下对齐锚点的模型，失败再退回纯边界模型。
+ */
+fun qcSampleCurvedLocalTPS(
+    gray: QCGrayImage?, bm: QCBitMatrix?, integ: QCIntegralImage?,
+    set: QCFinderPatternSet, dim: Int, baseH: QCTransform,
+    brAlign: QCPoint, brAlignFound: Boolean, outQuad: QCQuad?
+): QCQRDecoded? {
+    if (dim < 21 || bm == null || gray == null) return null
+    val avgMS = (set.tl.moduleSize + set.tr.moduleSize + set.bl.moduleSize) / 3.0
+    if (avgMS <= 0.0) return null
+    val boundary = qcTraceSmoothCurvedBoundary(bm, set, dim) ?: return null
+    val q = QCQuad.zero()
+    var res = qcTryCurvedTPSWithBoundary(
+        gray, bm, integ, dim, boundary.top, boundary.bottom, boundary.left, boundary.right,
+        avgMS, brAlign, brAlignFound, true, q
+    )
+    if (res == null && brAlignFound) {
+        res = qcTryCurvedTPSWithBoundary(
+            gray, bm, integ, dim, boundary.top, boundary.bottom, boundary.left, boundary.right,
+            avgMS, brAlign, brAlignFound, false, q
+        )
+    }
+    if (res != null && outQuad != null) for (k in 0..3) outQuad.p[k] = q.p[k]
+    return res
 }
