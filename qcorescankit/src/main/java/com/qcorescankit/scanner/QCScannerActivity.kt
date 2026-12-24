@@ -616,11 +616,11 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
     // 相册识别（Deep 恢复 + Fast 预检 + 2048 缩小图优先）
     // ------------------------------------------------------------------
 
-    /** 相册图片解码：先识别 2048 缩小图，再识别原图；先 Fast 预检，再 Deep 完整恢复。 */
+    /** 相册图片解码：多码模式先识别 2048 缩小图，再识别原图；先 Fast 预检，再 Deep 完整恢复。 */
     override fun decodeAlbumOnWorker(bitmap: Bitmap): QCAlbumOutcome<QCDetectorResult> {
         var options = config.qrOptions.copy(
-            multi = false,
-            maxResults = 1,
+            multi = true,
+            maxResults = max(8, config.qrOptions.maxResults),
             returnUnreadableDetections = false,
             effort = QCDetectorEffort.DEEP
         )
@@ -631,27 +631,33 @@ open class QCScannerActivity : QCCameraScannerActivity<QCDetectorResult>() {
         val fastBudgetMs = if (budgetMs > 0) min(500.0, budgetMs * 0.2) else 500.0
         val fastOptions = options.copy(effort = QCDetectorEffort.FAST, timeBudgetMs = fastBudgetMs)
         val decodeStartMs = nowMs()
-        var result: QCDetectorResult? = null
+        var results: List<QCDetectorResult> = emptyList()
+
+        fun valid(list: List<QCDetectorResult>): List<QCDetectorResult> {
+            val seen = HashSet<String>()
+            val out = ArrayList<QCDetectorResult>()
+            for (r in list) {
+                if (!r.decoded || r.text.isEmpty() || !seen.add(r.text)) continue
+                out.add(r)
+            }
+            return out
+        }
 
         val scaledGray = QCScannerAlbumDecoder.bitmapToDownscaledGray(bitmap, 2048)
         if (scaledGray != null && !scaledGray.isEmpty) {
-            result = decodeGraySafe(scaledGray, fastOptions)
-            if (result == null || !result.decoded) {
-                result = decodeGraySafe(scaledGray, options)
-            }
+            results = valid(decodeAllGraySafe(scaledGray, fastOptions))
+            if (results.isEmpty()) results = valid(decodeAllGraySafe(scaledGray, options))
         }
-        if (result == null || !result.decoded) {
+        if (results.isEmpty()) {
             val fullGray = QCScannerAlbumDecoder.bitmapToGray(bitmap)
             if (!fullGray.isEmpty) {
-                result = decodeGraySafe(fullGray, fastOptions)
-                if (result == null || !result.decoded) {
-                    result = decodeGraySafe(fullGray, options)
-                }
+                results = valid(decodeAllGraySafe(fullGray, fastOptions))
+                if (results.isEmpty()) results = valid(decodeAllGraySafe(fullGray, options))
             }
         }
-        val decoded = result != null && result.decoded
+        val decoded = results.isNotEmpty()
         val timedOut = budgetMs > 0 && !decoded && (nowMs() - decodeStartMs) >= budgetMs * 0.95
-        if (decoded) return QCAlbumOutcome(result, null)
+        if (decoded) return QCAlbumOutcome(results, null)
         val message = if (timedOut) "识别超时，请尝试更清晰的图片" else "未识别到二维码"
         return QCAlbumOutcome(null, message)
     }

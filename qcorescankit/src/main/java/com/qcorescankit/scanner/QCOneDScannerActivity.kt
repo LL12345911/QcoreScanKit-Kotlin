@@ -177,14 +177,23 @@ class QCOneDScannerActivity : QCCameraScannerActivity<QC1DResult>() {
         return result
     }
 
-    /** 相册静态图识别：不限制时间预算，对摆正后的完整灰度图执行一次解码。 */
+    /** 相册静态图识别：多码模式返回全部有效一维码，按码制/文本/附加码去重。 */
     override fun decodeAlbumOnWorker(bitmap: Bitmap): QCAlbumOutcome<QC1DResult> {
         val gray = QCScannerAlbumDecoder.bitmapToGray(bitmap)
         if (gray.isEmpty) return QCAlbumOutcome(null, "无法解析所选图片。")
-        val opts = scanOptions.copy(multi = false, maxResults = 1, timeBudgetMs = 0.0)
+        val opts = scanOptions.copy(
+            multi = true,
+            maxResults = maxOf(8, scanOptions.maxResults),
+            timeBudgetMs = 0.0
+        )
         return try {
-            val result = QC1D.decodeGray(gray, opts)
-            QCAlbumOutcome(result, null)
+            val seen = HashSet<String>()
+            val results = QC1D.decodeAllGray(gray, opts).filter { r ->
+                r.decoded && r.text.isNotEmpty() &&
+                    seen.add("${r.symbology.value}|${r.text}|${r.addonText ?: ""}")
+            }
+            if (results.isNotEmpty()) QCAlbumOutcome(results, null)
+            else QCAlbumOutcome(null, "未识别到一维码")
         } catch (e: Exception) {
             QCAlbumOutcome(null, "未识别到一维码：${e.message ?: "未知原因"}")
         }

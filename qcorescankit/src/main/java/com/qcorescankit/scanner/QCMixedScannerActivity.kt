@@ -273,105 +273,104 @@ class QCMixedScannerActivity : QCCameraScannerActivity<QCMixedScanResult>() {
         return result
     }
 
-    /** 相册静态图混合识别：总预算内依次尝试 QR（Deep）、TwoD、OneD、MaxiCode、隐藏水印。 */
+    /** 相册静态图混合识别：总预算内依次尝试 QR（Deep 多码）、TwoD（多码）、OneD（多码）、MaxiCode、隐藏水印并汇总去重。 */
     override fun decodeAlbumOnWorker(bitmap: Bitmap): QCAlbumOutcome<QCMixedScanResult> {
         val gray = QCScannerAlbumDecoder.bitmapToGray(bitmap)
         if (gray.isEmpty) return QCAlbumOutcome(null, "无法解析所选图片。")
         val beginMs = System.nanoTime() / 1_000_000.0
         val totalMs = if (albumDecodeTimeBudgetMs > 0.0) albumDecodeTimeBudgetMs else 0.0
+        val results = mutableListOf<QCMixedScanResult>()
+        val seenKeys = HashSet<String>()
 
-        // 1. QR（Deep），单阶段最多 5 秒。
-        val qrOptions = QCDetectorOptions(
-            multi = false,
-            pureBarcode = false,
-            maxResults = 1,
-            returnUnreadableDetections = false,
-            effort = QCDetectorEffort.DEEP,
-            timeBudgetMs = if (totalMs > 0.0) min(5000.0, remainingMs(beginMs, totalMs)) else 0.0
-        )
-        val qrResult = try {
-            QCQR.decodeGray(gray, qrOptions)
-        } catch (e: Exception) {
-            null
+        fun append(kind: QCMixedScanCodeKind, symbology: String, text: String?, addon: String?, raw: Any?) {
+            if (text.isNullOrEmpty()) return
+            val key = "${kind.value}|$text|${addon ?: ""}"
+            if (!seenKeys.add(key)) return
+            results.add(QCMixedScanResult(kind, symbology, text, addon, raw))
         }
-        if (qrResult != null && qrResult.decoded && qrResult.text.isNotEmpty()) {
-            return QCAlbumOutcome(
-                QCMixedScanResult(QCMixedScanCodeKind.QR_CODE, "QR Code", qrResult.text, null, qrResult),
-                null
-            )
-        }
-        if (budgetExhausted(beginMs, totalMs)) return QCAlbumOutcome(null, "未识别到支持的码")
 
-        // 2. TwoD（PDF417 / Data Matrix / Aztec），单阶段最多 4 秒。
-        val twoDOptions = QC2DOptions.defaultOptions().copy(
-            multi = false,
-            maxResults = 1,
-            timeBudgetMs = if (totalMs > 0.0) min(4000.0, remainingMs(beginMs, totalMs)) else 0.0
-        )
-        val twoD = try {
-            QC2D.decodeGray(gray, twoDOptions)
-        } catch (e: Exception) {
-            null
-        }
-        if (twoD != null && twoD.decoded && twoD.text.isNotEmpty()) {
-            return QCAlbumOutcome(
-                QCMixedScanResult(
-                    QCMixedScanCodeKind.TWO_D, twoDSymbologyName(twoD.symbology), twoD.text, null, twoD
-                ),
-                null
+        // 1. QR（Deep 多码），单阶段最多 5 秒。
+        if (!budgetExhausted(beginMs, totalMs)) {
+            val qrOptions = QCDetectorOptions(
+                multi = true,
+                pureBarcode = false,
+                maxResults = 8,
+                returnUnreadableDetections = false,
+                effort = QCDetectorEffort.DEEP,
+                timeBudgetMs = if (totalMs > 0.0) min(5000.0, remainingMs(beginMs, totalMs)) else 0.0
             )
+            val qrResults = try {
+                QCQR.decodeAllGray(gray, qrOptions)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            for (item in qrResults) {
+                if (!item.decoded || item.text.isEmpty()) continue
+                append(QCMixedScanCodeKind.QR_CODE, "QR Code", item.text, null, item)
+            }
         }
-        if (budgetExhausted(beginMs, totalMs)) return QCAlbumOutcome(null, "未识别到支持的码")
 
-        // 3. OneD，单阶段最多 3 秒。
-        val oneDOptions = QC1DOptions.defaultOptions().copy(
-            multi = false,
-            maxResults = 1,
-            timeBudgetMs = if (totalMs > 0.0) min(3000.0, remainingMs(beginMs, totalMs)) else 0.0
-        )
-        val oneDResults = try {
-            QC1D.decodeAllGray(gray, oneDOptions)
-        } catch (e: Exception) {
-            emptyList()
-        }
-        val oneD = oneDResults.firstOrNull()
-        if (oneD != null && oneD.decoded && oneD.text.isNotEmpty()) {
-            return QCAlbumOutcome(
-                QCMixedScanResult(
-                    QCMixedScanCodeKind.ONE_D, oneDSymbologyName(oneD.symbology), oneD.text, oneD.addonText, oneD
-                ),
-                null
+        // 2. TwoD（PDF417 / Data Matrix / Aztec 多码），单阶段最多 4 秒。
+        if (!budgetExhausted(beginMs, totalMs)) {
+            val twoDOptions = QC2DOptions.defaultOptions().copy(
+                multi = true,
+                maxResults = 8,
+                timeBudgetMs = if (totalMs > 0.0) min(4000.0, remainingMs(beginMs, totalMs)) else 0.0
             )
+            val twoDResults = try {
+                QC2D.decodeAllGray(gray, twoDOptions)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            for (item in twoDResults) {
+                if (!item.decoded || item.text.isEmpty()) continue
+                append(QCMixedScanCodeKind.TWO_D, twoDSymbologyName(item.symbology), item.text, null, item)
+            }
         }
-        if (budgetExhausted(beginMs, totalMs)) return QCAlbumOutcome(null, "未识别到支持的码")
+
+        // 3. OneD（多码），单阶段最多 3 秒。
+        if (!budgetExhausted(beginMs, totalMs)) {
+            val oneDOptions = QC1DOptions.defaultOptions().copy(
+                multi = true,
+                maxResults = 8,
+                timeBudgetMs = if (totalMs > 0.0) min(3000.0, remainingMs(beginMs, totalMs)) else 0.0
+            )
+            val oneDResults = try {
+                QC1D.decodeAllGray(gray, oneDOptions)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            for (item in oneDResults) {
+                if (!item.decoded || item.text.isEmpty()) continue
+                append(QCMixedScanCodeKind.ONE_D, oneDSymbologyName(item.symbology), item.text, item.addonText, item)
+            }
+        }
 
         // 4. MaxiCode（无内建预算）。
-        val maxi = try {
-            QCMaxiCode.decodeGray(gray)
-        } catch (e: Exception) {
-            null
-        }
-        if (maxi != null && maxi.text.isNotEmpty()) {
-            return QCAlbumOutcome(
-                QCMixedScanResult(QCMixedScanCodeKind.MAXI_CODE, "MaxiCode", maxi.text, null, maxi),
+        if (!budgetExhausted(beginMs, totalMs)) {
+            val maxi = try {
+                QCMaxiCode.decodeGray(gray)
+            } catch (e: Exception) {
                 null
-            )
+            }
+            if (maxi != null && maxi.text.isNotEmpty()) {
+                append(QCMixedScanCodeKind.MAXI_CODE, "MaxiCode", maxi.text, null, maxi)
+            }
         }
-        if (budgetExhausted(beginMs, totalMs)) return QCAlbumOutcome(null, "未识别到支持的码")
 
         // 5. 隐藏式数字水印（需要 RGBA 像素）。
-        val watermark = try {
-            val rgba = QCScannerAlbumDecoder.bitmapToRgba(bitmap)
-            if (rgba.isEmpty) null else QCWatermark.extract(rgba)
-        } catch (e: Exception) {
-            null
-        }
-        if (watermark != null && watermark.valid && watermark.text.isNotEmpty()) {
-            return QCAlbumOutcome(
-                QCMixedScanResult(QCMixedScanCodeKind.WATERMARK, "水印码", watermark.text, null, watermark),
+        if (!budgetExhausted(beginMs, totalMs)) {
+            val watermark = try {
+                val rgba = QCScannerAlbumDecoder.bitmapToRgba(bitmap)
+                if (rgba.isEmpty) null else QCWatermark.extract(rgba)
+            } catch (e: Exception) {
                 null
-            )
+            }
+            if (watermark != null && watermark.valid && watermark.text.isNotEmpty()) {
+                append(QCMixedScanCodeKind.WATERMARK, "水印码", watermark.text, null, watermark)
+            }
         }
+        if (results.isNotEmpty()) return QCAlbumOutcome(results, null)
         return QCAlbumOutcome(null, "未识别到支持的码")
     }
 

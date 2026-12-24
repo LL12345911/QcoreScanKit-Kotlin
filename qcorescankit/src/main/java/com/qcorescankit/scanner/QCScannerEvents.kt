@@ -9,6 +9,22 @@
  */
 package com.qcorescankit.scanner
 
+/** 扫码结果来源，对应 iOS QCScanResultSource。 */
+enum class QCScanResultSource {
+    /** 实时相机扫码或手动多码选码。 */
+    CAMERA,
+    /** 相册选图识别。 */
+    ALBUM
+}
+
+/** 统一扫码回调事件，对应 iOS QCScanCallbackEvent。 */
+enum class QCScanCallbackEvent {
+    /** 识别成功，results 非空，source 区分来源。 */
+    RESULTS,
+    /** 用户取消或关闭扫码页，results 为 null，source 固定 CAMERA。 */
+    CANCELLED
+}
+
 /**
  * 扫描页进程内事件总线（单活动扫描页模型）。
  *

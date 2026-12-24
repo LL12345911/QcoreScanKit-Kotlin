@@ -60,11 +60,17 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 子类相册解码结果：成功时携带识别结果，失败时携带提示文案。
- * @param result 识别结果；失败为 null。
+ * 子类相册解码结果：成功时携带全部识别结果，失败时携带提示文案。
+ * @param results 识别结果列表；失败为空列表。
  * @param message 失败提示文案；成功可为 null。
  */
-data class QCAlbumOutcome<T>(val result: T?, val message: String? = null)
+data class QCAlbumOutcome<T>(
+    val results: List<T> = emptyList(),
+    val message: String? = null
+) {
+    /** 兼容单结果构造：传入 null 等价于空结果列表。 */
+    constructor(result: T?, message: String?) : this(listOfNotNull(result), message)
+}
 
 /**
  * 相机扫码页公共基类。
@@ -119,8 +125,14 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
     /** 绑定到 QCScannerEvents 的提示回写回调实例，供销毁时精确解绑。 */
     private var hintSink: ((String) -> Unit)? = null
 
-    /** 识别成功回调（主线程）；连续扫描模式下会多次触发。 */
+    /** 识别成功回调（主线程，旧接口）；连续扫描模式下会多次触发。 */
     var onResultListener: ((T) -> Unit)? = null
+
+    /**
+     * 统一结果回调（主线程），对应 iOS resultsHandler(results, source, event)。
+     * 设置后优先于旧 onResultListener；识别成功时 results 非空、event=RESULTS，取消/关闭页面时 results=null、source=CAMERA、event=CANCELLED。
+     */
+    var onScanResultsListener: ((List<T>?, QCScanResultSource, QCScanCallbackEvent) -> Unit)? = null
 
     /** 左上角返回键点击回调；未设置时默认关闭页面并返回 RESULT_CANCELED。 */
     var onBackTapHandler: (() -> Unit)? = null
@@ -322,6 +334,11 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
 
     /** 识别结果即将交付前回调（主线程），用于清理缓存等。 */
     protected open fun onBeforeDeliverResult(result: T) {}
+
+    /** 相册多码结果即将交付前回调（主线程）；默认按首条结果执行单结果清理钩子。 */
+    protected open fun onBeforeDeliverAlbumResults(results: List<T>) {
+        results.firstOrNull()?.let { onBeforeDeliverResult(it) }
+    }
 
     /** 连续扫描的一段结果展示结束、即将恢复扫描时回调。 */
     protected open fun onScannerResumedFromPause() {}
@@ -1182,9 +1199,9 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
                 albumLoading = false
                 hideLoading()
                 if (finishing.get() || isDestroyed) return@post
-                val result = finalOutcome.result
-                if (result != null) {
-                    deliverResultOnMain(result)
+                val results = finalOutcome.results
+                if (results.isNotEmpty()) {
+                    deliverAlbumResultsOnMain(results)
                 } else {
                     showToast(finalOutcome.message ?: "未识别到有效内容")
                     resumeScanningAfterAlbum()
@@ -1258,23 +1275,47 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
      * @param result 识别结果。
      */
     protected fun deliverResultOnMain(result: T) {
-        if (finishing.get()) return
+        deliverResultsOnMain(listOf(result), QCScanResultSource.CAMERA)
+    }
+
+    /** 主线程：投递相册多码识别结果，统一回调 source=ALBUM。 */
+    protected fun deliverAlbumResultsOnMain(results: List<T>) {
+        deliverResultsOnMain(results, QCScanResultSource.ALBUM)
+    }
+
+    /**
+     * 主线程统一结果投递：优先触发 onScanResultsListener（含 source/event），未设置时回退旧 onResultListener；
+     * 单次模式写入首个结果并结束页面，连续模式按间隔恢复扫描。
+     */
+    protected fun deliverResultsOnMain(results: List<T>, source: QCScanResultSource) {
+        if (results.isEmpty() || finishing.get()) return
         scanning.set(false)
         overlayView.stopScanLineAnimation()
         resultInFlight.set(false)
-        onBeforeDeliverResult(result)
-        onResultListener?.invoke(result)
-        eventTag?.let { tag -> QCScannerEvents.publishResult(tag, result) }
+        if (source == QCScanResultSource.ALBUM) onBeforeDeliverAlbumResults(results) else onBeforeDeliverResult(results.first())
+        val unified = onScanResultsListener
+        if (unified != null) {
+            unified(results, source, QCScanCallbackEvent.RESULTS)
+        } else {
+            onResultListener?.invoke(results.first())
+        }
+        eventTag?.let { tag -> QCScannerEvents.publishResult(tag, results.first()) }
         if (continuousScan) {
-            val symbol = displaySymbol(result)
-            val text = displayText(result).replace('\n', ' ')
+            val first = results.first()
+            val symbol = displaySymbol(first)
+            val text = displayText(first).replace('\n', ' ')
             val prefix = if (symbol.isNotEmpty()) "[$symbol] " else ""
-            val truncated = if (text.length > 60) text.substring(0, 60) + "…" else text
-            updateHintText("已识别 $prefix$truncated，继续扫描…")
+            val summary = if (results.size > 1) {
+                "已识别 ${results.size} 个结果，继续扫描…"
+            } else {
+                val truncated = if (text.length > 60) text.substring(0, 60) + "…" else text
+                "已识别 $prefix$truncated，继续扫描…"
+            }
+            updateHintText(summary)
             mainHandler.removeCallbacks(resumeRunnable)
             mainHandler.postDelayed(resumeRunnable, continuousScanIntervalMs.coerceAtLeast(300L))
         } else {
-            finishWithResult(result)
+            finishWithResult(results.first())
         }
     }
 
@@ -1347,6 +1388,8 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         overlayView.stopScanLineAnimation()
         setTorchEnabled(false)
         onScannerWillClose()
+        // 统一回调的取消事件与 iOS 一致：results=null、source=CAMERA、event=CANCELLED。
+        onScanResultsListener?.invoke(null, QCScanResultSource.CAMERA, QCScanCallbackEvent.CANCELLED)
         onCloseListener?.invoke()
         val data = Intent()
         QCScannerExtras.markCancelled(data)
