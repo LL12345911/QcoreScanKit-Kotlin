@@ -285,8 +285,9 @@ object QC2D {
             }
             collected.addAll(backend.decode(gray, mask, maxResults, remainingBudget))
         }
-        collected.sortWith(compareBy<QC2DResult> { it.quad.topLeft.y }.thenBy { it.quad.topLeft.x })
-        return collected.take(maxResults)
+        val deduped = collected.distinctBy { "${it.symbology.value}|${it.text}" }
+            .sortedWith(compareBy<QC2DResult> { it.quad.topLeft.y }.thenBy { it.quad.topLeft.x })
+        return deduped.take(maxResults)
     }
 
     /**

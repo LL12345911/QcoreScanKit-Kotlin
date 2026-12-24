@@ -38,16 +38,32 @@ object QC2DZXingBackend : QC2DDecodeBackend, QC2DGenerateBackend {
         maxResults: Int,
         timeBudgetMs: Double
     ): List<QC2DResult> {
-        val targets = mutableListOf<Pair<Int, QC2DBarcodeType>>()
-        if ((mask and QC2DBarcodeTypeMask.PDF417) != 0) targets.add(BarcodeFormat.PDF_417.ordinal to QC2DBarcodeType.PDF417)
-        if ((mask and QC2DBarcodeTypeMask.AZTEC) != 0) targets.add(BarcodeFormat.AZTEC.ordinal to QC2DBarcodeType.AZTEC)
+        val targets = mutableListOf<Pair<BarcodeFormat, QC2DBarcodeType>>()
+        if ((mask and QC2DBarcodeTypeMask.PDF417) != 0) targets.add(BarcodeFormat.PDF_417 to QC2DBarcodeType.PDF417)
+        if ((mask and QC2DBarcodeTypeMask.DATA_MATRIX) != 0) targets.add(BarcodeFormat.DATA_MATRIX to QC2DBarcodeType.DATA_MATRIX)
+        if ((mask and QC2DBarcodeTypeMask.AZTEC) != 0) targets.add(BarcodeFormat.AZTEC to QC2DBarcodeType.AZTEC)
         if (targets.isEmpty()) return emptyList()
+        val startNanos = System.nanoTime()
+        val deadlineNanos = if (timeBudgetMs > 0) startNanos + (timeBudgetMs * 1_000_000.0).toLong() else 0L
         val found = mutableListOf<QC2DResult>()
-        for ((_, type) in targets) {
-            val band = if (type == QC2DBarcodeType.PDF417) BarcodeFormat.PDF_417 else BarcodeFormat.AZTEC
-            val res = decodeWithRotation(gray, band, type) ?: continue
-            found.add(res)
+        fun appendUnique(list: List<QC2DResult>) {
+            for (r in list) {
+                if (found.none { it.symbology == r.symbology && it.text == r.text }) found.add(r)
+            }
+        }
+        // 快速通道：所有码制先各做一次原图/90° 旋转解码，单结果场景命中即返回
+        for ((band, type) in targets) {
+            val fast = decodeWithRotation(gray, band, type)
+            if (fast != null) appendUnique(listOf(fast))
+            if (maxResults <= 1 && found.isNotEmpty()) return found
+        }
+        // 鲁棒救援通道：仅快速通道未命中或需要多结果时执行
+        for ((band, type) in targets) {
             if (found.size >= maxResults) break
+            val expired = deadlineNanos > 0 && System.nanoTime() >= deadlineNanos
+            if (!expired) {
+                appendUnique(QC2DRobust.decodeRobust(gray, band, type, maxResults, deadlineNanos))
+            }
         }
         return found
     }

@@ -59,15 +59,16 @@ class TestImagesTwoDFullTest(private val item: TwoDManifestItem) {
         if (item.multi) {
             assertEquals("${item.file}: multi=true 结果数量应为 ${item.expected.size}", item.expected.size, actualTexts.size)
         }
-        if (item.expected_type.isNotEmpty()) {
-            val expectedSymbology = when (item.expected_type) {
+        val expectedType = item.expected_type.orEmpty()
+        if (expectedType.isNotEmpty()) {
+            val expectedSymbology = when (expectedType) {
                 "PDF417" -> QC2DBarcodeType.PDF417
                 "DataMatrix" -> QC2DBarcodeType.DATA_MATRIX
                 "Aztec" -> QC2DBarcodeType.AZTEC
                 else -> QC2DBarcodeType.UNKNOWN
             }
             assertTrue(
-                "${item.file}: 期望码制 ${item.expected_type}，实际=${results.map { it.symbology.label }}",
+                "${item.file}: 期望码制 $expectedType，实际=${results.map { it.symbology.label }}",
                 results.isNotEmpty() && results.all { it.symbology == expectedSymbology }
             )
         }
