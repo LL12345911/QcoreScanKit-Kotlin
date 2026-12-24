@@ -172,6 +172,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
     private val scanning = AtomicBoolean(false)
     private val resultInFlight = AtomicBoolean(false)
     private val finishing = AtomicBoolean(false)
+    @Volatile
     private var viewVisible = false
     private var cameraProvider: ProcessCameraProvider? = null
     private var camera: Camera? = null
@@ -1102,14 +1103,26 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         if (torchOn == enabled) return
         torchOn = enabled
         updateTorchIcon()
+        val previous = !enabled
         try {
-            cam.cameraControl.enableTorch(enabled).addListener({
+            val future = cam.cameraControl.enableTorch(enabled)
+            future.addListener({
+                try {
+                    future.get()
+                } catch (e: Exception) {
+                    // 硬件拒绝切换时回滚按钮状态，避免图标与实际补光不一致。
+                    if (torchOn == enabled) {
+                        torchOn = previous
+                        updateTorchIcon()
+                    }
+                    return@addListener
+                }
                 if (enabled && !viewVisible) {
                     mainHandler.post { setTorchEnabled(false) }
                 }
             }, ContextCompat.getMainExecutor(this))
         } catch (e: Exception) {
-            torchOn = false
+            torchOn = previous
             updateTorchIcon()
         }
     }
@@ -1159,6 +1172,9 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
                     outcome = decodeAlbumOnWorker(bitmap)
                 } catch (e: Throwable) {
                     outcome = QCAlbumOutcome(null, "图片识别失败")
+                } finally {
+                    // 解码结果只保留文本与坐标，及时回收大图，避免连续相册识别累积内存压力。
+                    if (!bitmap.isRecycled) bitmap.recycle()
                 }
             }
             val finalOutcome = outcome ?: QCAlbumOutcome(null, "图片识别失败")

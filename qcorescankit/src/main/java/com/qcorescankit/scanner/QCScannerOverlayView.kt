@@ -12,9 +12,12 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
@@ -36,7 +39,10 @@ class QCScannerOverlayView @JvmOverloads constructor(
     var scanRect: RectF = RectF()
         set(value) {
             if (field == value) return
-            field = value
+            // 复制数值避免外部复用/修改同一个 RectF 导致绘制与动画行程静默失效。
+            field.set(value)
+            // 扫描页可能先调用 startScanLineAnimation 再完成布局；布局写入 scanRect 后补启动动画。
+            if (scanLineAnimating && isAttachedToWindow && !field.isEmpty) startAnimatorIfNeeded()
             invalidate()
         }
 
@@ -54,7 +60,7 @@ class QCScannerOverlayView @JvmOverloads constructor(
             field = value
             cornerPaint.color = value
             scanLinePaint.color = value
-            scanLineGlowPaint.color = (value and 0x00FFFFFF) or 0x55000000
+            scanLineGlowPaint.shader = buildGlowShader(value)
             invalidate()
         }
 
@@ -90,8 +96,10 @@ class QCScannerOverlayView @JvmOverloads constructor(
     }
     private val scanLineGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = (accentColor and 0x00FFFFFF) or 0x55000000
+        shader = buildGlowShader(accentColor)
     }
+    private val glowMatrix = Matrix()
+    private val glowRadius = dp(6f)
     private val maskPath = Path().apply { fillType = Path.FillType.EVEN_ODD }
     private val cornerPath = Path()
     private val lineRect = RectF()
@@ -109,6 +117,18 @@ class QCScannerOverlayView @JvmOverloads constructor(
 
     /** 将 dp 换算为当前屏幕像素。 */
     private fun dp(value: Float): Float = value * density
+
+    /** 生成扫描线上下扩散的柔和光晕着色器（与 iOS shadowRadius 6 近似）。 */
+    private fun buildGlowShader(color: Int): Shader {
+        val rgb = color and 0x00FFFFFF
+        val peak = rgb or 0x73000000
+        return LinearGradient(
+            0f, 0f, 0f, 1f,
+            intArrayOf(rgb, peak, peak, rgb),
+            floatArrayOf(0f, 0.34f, 0.66f, 1f),
+            Shader.TileMode.CLAMP
+        )
+    }
 
     /** 绘制遮罩、四角与扫描线。 */
     override fun onDraw(canvas: Canvas) {
@@ -157,7 +177,15 @@ class QCScannerOverlayView @JvmOverloads constructor(
         val right = maxOf(left, clip.right - lineInset)
         val top = startY + travel * scanLineProgress
         lineRect.set(left, top, right, top + lineHeight)
-        canvas.drawRoundRect(lineRect, lineHeight * 0.5f, lineHeight * 0.5f, scanLineGlowPaint)
+        // 光晕：上下各扩展 6dp，垂直渐变由透明过渡到强调色，模拟 iOS 阴影柔光。
+        val glowTop = top - glowRadius
+        val glowTotal = lineHeight + glowRadius * 2f
+        glowMatrix.setScale(1f, glowTotal)
+        glowMatrix.postTranslate(0f, glowTop)
+        scanLineGlowPaint.shader?.setLocalMatrix(glowMatrix)
+        lineRect.set(left, glowTop, right, glowTop + glowTotal)
+        canvas.drawRoundRect(lineRect, glowRadius, glowRadius, scanLineGlowPaint)
+        lineRect.set(left, top, right, top + lineHeight)
         canvas.drawRoundRect(lineRect, lineHeight * 0.5f, lineHeight * 0.5f, scanLinePaint)
     }
 
@@ -179,6 +207,7 @@ class QCScannerOverlayView @JvmOverloads constructor(
 
     /** 创建并启动往返扫描线动画。 */
     private fun startAnimatorIfNeeded() {
+        if (!isAttachedToWindow || scanRect.isEmpty) return
         if (animator?.isRunning == true) return
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 2200L
