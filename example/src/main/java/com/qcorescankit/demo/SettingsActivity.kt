@@ -433,11 +433,12 @@ private class QCDemoSettingsRowView(
         showText = false
         contentDescription = title
         setOnCheckedChangeListener { _, isChecked ->
-            listener?.invoke(isChecked)
+            if (!silentUpdate) listener?.invoke(isChecked)
         }
     }
 
     private var listener: ((Boolean) -> Unit)? = null
+    private var silentUpdate = false
 
     init {
         background = GradientDrawable().apply {
@@ -459,7 +460,9 @@ private class QCDemoSettingsRowView(
 
     /** 静默更新开关状态，不触发外部监听。 */
     fun setCheckedSilently(checked: Boolean) {
+        silentUpdate = true
         switchView.isChecked = checked
+        silentUpdate = false
     }
 
     private fun dp(value: Float): Int = (value * density).toInt()
