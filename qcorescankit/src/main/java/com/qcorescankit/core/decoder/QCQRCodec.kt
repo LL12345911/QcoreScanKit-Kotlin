@@ -17,7 +17,8 @@ data class QCQRDecoded(
     val text: String,
     val rawBytes: ByteArray,
     val version: Int,
-    val ecLevel: QCECLevel
+    val ecLevel: QCECLevel,
+    val bitErrors: Int = 0
 )
 
 /** 字母数字模式字符集（ISO/IEC 18004 Table 5）。 */
@@ -172,7 +173,9 @@ private fun placeCodewords(matrix: QCQRMatrix, codewords: ByteArray) {
  * @param totalCodewords 预期码字总数。
  * @return Pair(码字数组, 置信度数组)；置信度越低表示该码字越不可靠。
  */
-private fun readCodewords(matrix: QCQRMatrix, totalCodewords: Int): Pair<ByteArray, ByteArray> {
+private fun readCodewords(
+    matrix: QCQRMatrix, totalCodewords: Int, moduleConf: ByteArray? = null
+): Pair<ByteArray, ByteArray> {
     val dim = matrix.dimension
     val bits = BooleanArray(totalCodewords * 8)
     val confBits = ByteArray(totalCodewords * 8)
@@ -198,7 +201,11 @@ private fun readCodewords(matrix: QCQRMatrix, totalCodewords: Int): Pair<ByteArr
                             if (matrix.modules[nr * dim + nc] == matrix.modules[idx]) agree++
                         }
                     }
-                    confBits[bitIdx] = (agree * 28).toByte()
+                    var localConf = agree * 28
+                    if (moduleConf != null && idx < moduleConf.size) {
+                        localConf = minOf(localConf, moduleConf[idx].toInt() and 0xFF)
+                    }
+                    confBits[bitIdx] = localConf.toByte()
                     bitIdx++
                 }
             }
@@ -233,7 +240,7 @@ private fun readCodewords(matrix: QCQRMatrix, totalCodewords: Int): Pair<ByteArr
  */
 private fun deinterleaveAndCorrect(
     codewords: ByteArray, confidences: ByteArray, spec: QCECBlockSpec
-): ByteArray? {
+): Pair<ByteArray, Int>? {
     val blocks = mutableListOf<ByteArray>()
     val blockConf = mutableListOf<ByteArray>()
     val blockLengths = mutableListOf<Int>()
@@ -270,15 +277,21 @@ private fun deinterleaveAndCorrect(
 
     val data = ByteArray(spec.dataCodewords)
     var dataOffset = 0
+    var errorBytes = 0
     for (b in blockLengths.indices) {
+        val original = blocks[b].copyOf()
         val corrected = qcDecodeRSSoft(blocks[b], blockConf[b], spec.ecPerBlock)
             ?: qcDecodeRS(blocks[b], spec.ecPerBlock)?.let { Pair(it, 0) }
             ?: return null
+        for (i in original.indices) {
+            val diff = (original[i].toInt() xor corrected.first[i].toInt()) and 0xFF
+            if (diff != 0) errorBytes += Integer.bitCount(diff)
+        }
         val dataLen = blockLengths[b] - spec.ecPerBlock
         System.arraycopy(corrected.first, 0, data, dataOffset, dataLen)
         dataOffset += dataLen
     }
-    return data
+    return Pair(data, errorBytes)
 }
 
 /** 解析 QR 数据段中的 ECI 指派值。 */
@@ -345,90 +358,105 @@ private fun parseDataCodewords(data: ByteArray, version: Int = 0): QCQRDecoded? 
         }
     }
     var sawContent = false
-    while (reader.remaining >= 4) {
+    while (true) {
+        if (reader.remaining < 4) {
+            val tail = reader.readBits(reader.remaining)
+            if (!sawContent && tail != 0) return null
+            break
+        }
         val mode = reader.readBits(4)
         if (mode == 0) break // 终止符
         when (mode) {
-            1 -> { // Numeric
+            1 -> { // Numeric：三元组 < 1000、二元组 < 100、单位数 < 10
                 val count = reader.readBits(charCountBits(ver.coerceAtLeast(1), 1))
-                if (count < 0) break
+                if (count < 0) return null
                 val sb = StringBuilder()
                 var i = 0
                 while (i + 3 <= count) {
-                    val v = reader.readBits(10); if (v < 0) break
-                    sb.append(String.format("%03d", v)); i += 3
+                    val v = reader.readBits(10); if (v < 0 || v >= 1000) return null
+                    sb.append(v.toString().padStart(3, '0')); i += 3
                 }
                 if (i + 2 <= count) {
-                    val v = reader.readBits(7); if (v < 0) break
-                    sb.append(String.format("%02d", v)); i += 2
+                    val v = reader.readBits(7); if (v < 0 || v >= 100) return null
+                    sb.append(v.toString().padStart(2, '0')); i += 2
                 }
                 if (i < count) {
-                    val v = reader.readBits(4); if (v < 0) break
-                    sb.append((v and 0xF))
+                    val v = reader.readBits(4); if (v < 0 || v >= 10) return null
+                    sb.append(('0'.code + v).toChar())
                 }
                 out.write(sb.toString().toByteArray(Charsets.US_ASCII))
                 sawContent = true
             }
-            2 -> { // Alphanumeric
+            2 -> { // Alphanumeric：双字符 < 2025、单字符 < 45
                 val count = reader.readBits(charCountBits(ver.coerceAtLeast(1), 2))
-                if (count < 0) break
+                if (count < 0) return null
                 val sb = StringBuilder()
                 var i = 0
                 while (i + 2 <= count) {
-                    val v = reader.readBits(11); if (v < 0 || v >= 45 * 45) break
-                    sb.append(ALPHANUMERIC_CHARS[v / 45]).append(ALPHANUMERIC_CHARS[v % 45])
-                    i += 2
+                    val v = reader.readBits(11); if (v < 0 || v >= 45 * 45) return null
+                    sb.append(ALPHANUMERIC_CHARS[v / 45]).append(ALPHANUMERIC_CHARS[v % 45]); i += 2
                 }
                 if (i < count) {
-                    val v = reader.readBits(6); if (v < 0 || v >= ALPHANUMERIC_CHARS.length) break
+                    val v = reader.readBits(6); if (v < 0 || v >= ALPHANUMERIC_CHARS.length) return null
                     sb.append(ALPHANUMERIC_CHARS[v])
                 }
                 out.write(sb.toString().toByteArray(Charsets.US_ASCII))
                 sawContent = true
             }
-            4 -> { // Byte
+            4 -> { // Byte：任一字节读取失败即拒绝，避免截断段被当成合法结果
                 val count = reader.readBits(charCountBits(ver.coerceAtLeast(1), 4))
-                if (count < 0) break
+                if (count < 0) return null
+                val seg = ByteArray(count)
                 for (i in 0 until count) {
-                    val b = reader.readByte(); if (b < 0) break
-                    out.write(b)
+                    val b = reader.readByte(); if (b < 0) return null
+                    seg[i] = b.toByte()
                 }
+                out.write(seg)
                 sawContent = true
             }
-            8 -> { // Kanji (Shift-JIS 双字节，13 位)
+            8 -> { // Kanji（Shift-JIS 双字节，13 位）
                 val count = reader.readBits(charCountBits(ver.coerceAtLeast(1), 8))
-                if (count < 0) break
+                if (count < 0) return null
                 val sjis = java.io.ByteArrayOutputStream()
                 for (i in 0 until count) {
-                    val v = reader.readBits(13); if (v < 0) break
-                    val msb = v / 0xC0
-                    val lsb = v % 0xC0
-                    val c = ((msb shl 8) or lsb) + if (msb <= 0x1F) 0x8140 else 0xC140
+                    val v = reader.readBits(13); if (v < 0) return null
+                    val low = v % 0xC0
+                    if (low > 0xBC || low == 0x3F) return null
+                    val assembled = ((v / 0xC0) shl 8) or low
+                    val c = assembled + if (assembled < 0x1F00) 0x8140 else 0xC140
                     sjis.write((c ushr 8) and 0xFF)
                     sjis.write(c and 0xFF)
                 }
-                out.write(String(sjis.toByteArray(), charsetForName("Shift_JIS")).toByteArray(Charsets.UTF_8))
+                val decoded = String(sjis.toByteArray(), charsetForName("Shift_JIS"))
+                if (decoded.contains('\uFFFD')) return null
+                out.write(decoded.toByteArray(Charsets.UTF_8))
                 sawContent = true
             }
             7 -> { // ECI：1/2/3 字节指派值，最高位前缀 0 / 10 / 110
-                val first = reader.readByte(); if (first < 0) break
+                val first = reader.readByte(); if (first < 0) return null
                 val assignment = when {
                     (first and 0x80) == 0 -> first and 0x7F
                     (first and 0xC0) == 0x80 -> {
-                        val b2 = reader.readByte(); if (b2 < 0) break
-                        ((first and 0x3F) shl 8) or (b2 and 0xFF)
+                        val b2 = reader.readByte(); if (b2 < 0) return null
+                        ((first and 0x3F) shl 8) or b2
                     }
-                    else -> {
-                        val b2 = reader.readByte(); val b3 = reader.readByte()
-                        if (b2 < 0 || b3 < 0) break
-                        ((first and 0x1F) shl 16) or ((b2 and 0xFF) shl 8) or (b3 and 0xFF)
+                    (first and 0xE0) == 0xC0 -> {
+                        val b23 = reader.readBits(16); if (b23 < 0) return null
+                        ((first and 0x1F) shl 16) or b23
                     }
+                    else -> return null
                 }
+                if (assignment > 999999) return null
                 charset = decodeEciCharset(assignment)
             }
-            3 -> reader.skipBits(12) // Structured Append：序号/奇偶/总数各 4 位
-            5, 9 -> Unit               // FNC1 第一/第二位置：零长度标志，不额外占位
-            else -> break
+            3 -> { // Structured Append：符号序号/奇偶/总数，共 16 位
+                if (reader.readBits(16) < 0) return null
+            }
+            5 -> Unit               // FNC1 第一位置：零长度标志
+            9 -> {                   // FNC1 第二位置：8 位应用指示符
+                if (reader.readByte() < 0) return null
+            }
+            else -> return null
         }
     }
     if (!sawContent) return null
@@ -509,7 +537,15 @@ fun qcEncodeQRMatrix(
  * @param source 原始二值模块矩阵（行优先，true = 黑），尚未去掩码。
  * @return 解码结果；无法解码时返回 null。
  */
-fun qcDecodeQRMatrix(source: BooleanArray): QCQRDecoded? {
+fun qcDecodeQRMatrix(source: BooleanArray): QCQRDecoded? = qcDecodeQRMatrix(source, null)
+
+/**
+ * 从已去掩码的模块矩阵解码 QR 内容，并接受逐模块外部置信度（用于遮挡/反光软擦除）。
+ * @param source 原始二值模块矩阵（行优先，true = 黑），尚未去掩码。
+ * @param moduleConf 与模块一一对应的外部置信度（0..255，越小越不可信），可为 null。
+ * @return 解码结果；无法解码时返回 null。
+ */
+fun qcDecodeQRMatrix(source: BooleanArray, moduleConf: ByteArray?): QCQRDecoded? {
     val total = source.size
     val dim = sqrt(total.toDouble()).toInt()
     if (dim * dim != total || dim < 21 || dim > 177 || (dim - 17) % 4 != 0) return null
@@ -534,7 +570,9 @@ fun qcDecodeQRMatrix(source: BooleanArray): QCQRDecoded? {
     System.arraycopy(source, 0, matrix.modules, 0, total)
     matrix.drawFunctionPatterns() // 重建 isFunction 功能区掩码
     matrix.applyMask(format.mask)
-    val (cw, conf) = readCodewords(matrix, spec.totalCodewords)
-    val data = deinterleaveAndCorrect(cw, conf, spec) ?: return null
-    return parseDataCodewords(data, version)?.copy(version = version, ecLevel = format.ecLevel)
+    val (cw, conf) = readCodewords(matrix, spec.totalCodewords, moduleConf)
+    val (data, errorBytes) = deinterleaveAndCorrect(cw, conf, spec) ?: return null
+    return parseDataCodewords(data, version)?.copy(
+        version = version, ecLevel = format.ecLevel, bitErrors = errorBytes
+    )
 }

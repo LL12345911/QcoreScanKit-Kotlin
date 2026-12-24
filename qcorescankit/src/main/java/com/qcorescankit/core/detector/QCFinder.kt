@@ -519,7 +519,11 @@ private fun appendPatternDedup(out: MutableList<QCConcentricPattern>, pat: QCCon
  * @param tryHarder 是否启用宽松扫描（Balanced / Deep 档为 true）。
  * @return 定位候选列表；无候选返回空列表。
  */
-fun qcFindFinderPatterns(bm: QCBitMatrix, tryHarder: Boolean = false): List<QCConcentricPattern> {
+fun qcFindFinderPatterns(
+    bm: QCBitMatrix,
+    tryHarder: Boolean = false,
+    openOuter: Boolean = false
+): List<QCConcentricPattern> {
     if (bm.width < 7 || bm.height < 7) return emptyList()
     val rowSkip = when {
         !tryHarder && bm.height >= 400 -> (bm.height / 450).coerceIn(2, 3)
@@ -529,7 +533,7 @@ fun qcFindFinderPatterns(bm: QCBitMatrix, tryHarder: Boolean = false): List<QCCo
     val out = mutableListOf<QCConcentricPattern>()
     var y = 0
     while (y < bm.height) {
-        scanLineForPatterns(bm, y, true, tryHarder, false, out)
+        scanLineForPatterns(bm, y, true, tryHarder, openOuter, out)
         y += rowSkip
     }
     if (tryHarder) {
@@ -540,10 +544,13 @@ fun qcFindFinderPatterns(bm: QCBitMatrix, tryHarder: Boolean = false): List<QCCo
         }
         var x = 0
         while (x < bm.width) {
-            scanLineForPatterns(bm, x, false, tryHarder, false, out)
+            scanLineForPatterns(bm, x, false, tryHarder, openOuter, out)
             x += colSkip
         }
     }
+    // 过滤屏幕摩尔纹等产生的 1px 级伪定位图案：真实 Finder 至少 7 个小模块，
+    // 小于 11px 的候选在实战分辨率下几乎不可能是可解码二维码，且会组合爆炸拖垮三元组筛选。
+    out.removeAll { it.size < 11.0 }
     out.sortByDescending { it.score }
     val cornerLimit = minOf(out.size, 256)
     for (i in 0 until cornerLimit) {

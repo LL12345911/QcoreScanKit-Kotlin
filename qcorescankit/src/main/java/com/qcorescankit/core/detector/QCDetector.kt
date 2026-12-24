@@ -230,37 +230,85 @@ private fun decodeCandidateMatrix(bm: QCBitMatrix, set: Triple<QCConcentricPatte
     return null
 }
 
+/** 单个二值化候选：绑定采样用灰度图（反色候选使用反色灰度）与是否允许外圈开放扫描。 */
+private class QCBinCandidate(
+    val bm: QCBitMatrix,
+    val gray: QCGrayImage = QCGrayImage(),
+    val openOuter: Boolean = false
+) {
+    val integral: QCIntegralImage by lazy { QCIntegralImage(gray, sumOnly = true) }
+}
+
 /**
- * 按识别强度生成二值化候选图列表：Fast 仅 Hybrid；Balanced 追加 Otsu 与自适应均值；
- * Deep 追加中值去斑、背景归一化、CLAHE、锐化与 Sauvola 恢复。
+ * 按识别强度生成二值化候选图列表，对齐 iOS QCRunCascade 的恢复任务：
+ * Fast 保留 Hybrid/Otsu/反色；Balanced 追加自适应、去斑、背景归一化、Sauvola 与反光归一化；
+ * Deep 再追加 CLAHE、锐化与窄折痕窗口。高价值反色候选提前到增强候选之前，避免大图噪声耗尽预算。
  * @param gray 输入灰度图。
  * @param effort 识别强度。
- * @return 二值图候选列表（按开销升序）。
+ * @return 二值图候选列表。
  */
-private fun buildBinarizedCandidates(gray: QCGrayImage, effort: QCDetectorEffort): List<QCBitMatrix> {
-    val out = mutableListOf<QCBitMatrix>()
-    val base = mutableListOf<QCBitMatrix>()
-    base.add(qcHybridBinarizer(gray))
-    base.add(qcGlobalOtsuBinarizer(gray))
+private fun buildBinarizedCandidates(
+    gray: QCGrayImage, effort: QCDetectorEffort, expired: () -> Boolean = { false }
+): Sequence<QCBinCandidate> = sequence {
+    val minWh = min(gray.width, gray.height)
+    fun clamp(v: Int, lo: Int, hi: Int) = v.coerceIn(lo, hi) or 1
+    val win = clamp(minWh / 10, 31, 181)
+    val normWin = clamp(minWh / 3, 31, 201) or 1
+    val glareWin = clamp(minWh / 5, 21, 151) or 1
+    // 基础与反色候选优先，保证暗底亮码/高噪声场景不被后续增强候选挤占时间预算
+    yield(QCBinCandidate(qcHybridBinarizer(gray), gray))
+    if (expired()) return@sequence
+    yield(QCBinCandidate(qcGlobalOtsuBinarizer(gray), gray, openOuter = true))
+    if (expired()) return@sequence
+    val invGray = gray.inverted()
+    yield(QCBinCandidate(qcHybridBinarizer(invGray, 16), invGray, openOuter = true))
+    if (expired()) return@sequence
+    // 轻度平滑候选：抑制屏幕摩尔纹/单像素噪声，同时保留真实模块边缘
+    val smooth = qcGaussianBlur3x3(gray)
+    yield(QCBinCandidate(qcHybridBinarizer(smooth, 16), smooth, openOuter = true))
+    if (expired()) return@sequence
+    // 反色全局 Otsu：暗底亮码下有损压缩/局部阈值抖动时比反色 Hybrid 更稳定
+    yield(QCBinCandidate(qcGlobalOtsuBinarizer(invGray), invGray, openOuter = true))
+    if (expired()) return@sequence
     if (effort != QCDetectorEffort.FAST) {
-        base.add(qcAdaptiveMeanBinarizer(gray, windowSizeArg = 15, bias = 0.15))
-        // 轻量锐化恢复轻度失焦/运动模糊边缘
-        base.add(qcHybridBinarizer(qcUnsharpMask(gray, 1.2)))
+        yield(QCBinCandidate(qcAdaptiveMeanBinarizer(gray, windowSizeArg = win, bias = 0.06), gray))
+        if (expired()) return@sequence
+        yield(QCBinCandidate(qcAdaptiveMeanBinarizer(gray, windowSizeArg = win, bias = 0.02), gray))
+        if (expired()) return@sequence
+        yield(QCBinCandidate(qcHybridBinarizer(gray, 6), gray))
+        if (expired()) return@sequence
+        yield(QCBinCandidate(qcUnsharpMask(gray, 1.2).let { qcHybridBinarizer(it, 12) }, gray))
+        if (expired()) return@sequence
+        // 小模块经 5x5 中值易被抹掉，仅在尺寸允许时追加
+        val med = qcMedianFilter5x5(gray)
+        yield(QCBinCandidate(qcHybridBinarizer(med, 16), med))
+        if (expired()) return@sequence
+        val norm = qcBackgroundNormalize(gray, normWin)
+        yield(QCBinCandidate(qcHybridBinarizer(norm, 12), norm))
+        if (expired()) return@sequence
+        yield(QCBinCandidate(qcSauvolaBinarizer(gray, windowSizeArg = win, k = 0.2), gray))
+        if (expired()) return@sequence
+        val gl = qcGlareNormalize(gray, glareWin)
+        yield(QCBinCandidate(qcHybridBinarizer(gl, 10), gl, openOuter = true))
+        if (expired()) return@sequence
     }
     if (effort == QCDetectorEffort.DEEP) {
-        val median = qcMedianFilter5x5(gray)
-        base.add(qcHybridBinarizer(median))
-        base.add(qcHybridBinarizer(qcBackgroundNormalize(gray, 31)))
-        base.add(qcHybridBinarizer(qcCLAHE(gray, 8, 2.0)))
-        base.add(qcHybridBinarizer(qcGlareNormalize(gray, 31)))
-        base.add(qcSauvolaBinarizer(gray, windowSizeArg = 15, k = 0.2))
+        val clahe = qcCLAHE(gray, 8, 2.0)
+        yield(QCBinCandidate(qcAdaptiveMeanBinarizer(clahe, windowSizeArg = win, bias = 0.04), clahe))
+        if (expired()) return@sequence
+        val glareDeepWin = clamp(minWh / 10, 15, 71) or 1
+        val glDeep = qcGlareNormalize(gray, glareDeepWin)
+        yield(QCBinCandidate(
+            qcAdaptiveMeanBinarizer(glDeep, windowSizeArg = win, bias = 0.05), glDeep, openOuter = true
+        ))
+        if (expired()) return@sequence
+        val creaseWin = clamp(minWh / 12, 15, 45) or 1
+        val crease = qcBackgroundNormalize(gray, creaseWin)
+        val creaseAdaptive = clamp(creaseWin * 3, 21, 121) or 1
+        yield(QCBinCandidate(
+            qcAdaptiveMeanBinarizer(crease, windowSizeArg = creaseAdaptive, bias = 0.04), crease
+        ))
     }
-    // 正向候选优先，随后追加反色候选以覆盖白码黑底与混合极性场景
-    out.addAll(base)
-    for (bm in base.take(if (effort == QCDetectorEffort.FAST) 1 else 4)) {
-        out.add(bm.cloneMatrix().also { it.invert() })
-    }
-    return out
 }
 
 /**
@@ -281,14 +329,21 @@ fun qcDetectAndDecode(gray: QCGrayImage, options: QCDetectorOptions = QCDetector
     val seenDecodedQuads = mutableListOf<QCQuad>()
     val seenUnreadableQuads = mutableListOf<QCQuad>()
     val tryHarder = options.effort != QCDetectorEffort.FAST
-    for (bm in buildBinarizedCandidates(gray, options.effort)) {
+    val allBms = buildBinarizedCandidates(gray, options.effort, ::expired)
+    for ((bmi, cand) in allBms.withIndex()) {
         if (expired()) break
-        if (expired()) break
-        val sets = generateFinderSets(qcFindFinderPatterns(bm, tryHarder), ::expired)
+        val bm = cand.bm
+        val candGray = cand.gray
+        val integral = cand.integral
+        val pats = qcFindFinderPatterns(bm, tryHarder, cand.openOuter)
+        val sets = generateFinderSets(pats, ::expired)
         for (set in sets) {
             if (expired()) break
-            val decoded = decodeCandidateMatrix(bm, set)
-            val quad = QCQuad(
+            val finderSet = QCFinderPatternSet(
+                tl = set.first, tr = set.second, bl = set.third,
+                score = set.first.score + set.second.score + set.third.score
+            )
+            var quad = QCQuad(
                 set.first.corners?.get(0) ?: QCPoint(set.first.center.x - 3.5 * set.first.moduleSize, set.first.center.y - 3.5 * set.first.moduleSize),
                 set.second.corners?.get(1) ?: QCPoint(set.second.center.x + 3.5 * set.second.moduleSize, set.second.center.y - 3.5 * set.second.moduleSize),
                 QCPoint(
@@ -297,6 +352,42 @@ fun qcDetectAndDecode(gray: QCGrayImage, options: QCDetectorOptions = QCDetector
                 ),
                 set.third.corners?.get(3) ?: QCPoint(set.third.center.x - 3.5 * set.third.moduleSize, set.third.center.y + 3.5 * set.third.moduleSize)
             )
+            // 先走 iOS 平面单应采样（外角/边缘/对齐图案/多维度校正），失败再回退原仿射路径
+            val planarQuad = QCQuad.zero()
+            val planarCtx = arrayOf<QCPlanarContext?>(null)
+            var decoded = qcSamplePlanar(candGray, bm, integral, finderSet, planarCtx, planarQuad)
+            if (decoded != null) {
+                quad = planarQuad
+            } else {
+                val ctx = planarCtx[0]
+                val tiledQuad = QCQuad.zero()
+                val tiledRes = if (ctx != null && ctx.dim >= 25 && ctx.baseH != null &&
+                    qcTransformIsValid(ctx.baseH) && ctx.plausible
+                ) {
+                    qcSampleTiledWithAlign(
+                        candGray, bm, integral, finderSet, ctx.dim, ctx.baseH,
+                        ctx.brAlign, ctx.brAlignFound, tiledQuad
+                    )
+                } else null
+                if (tiledRes != null) {
+                    decoded = tiledRes
+                    quad = tiledQuad
+                } else {
+                    val curvedQuad = QCQuad.zero()
+                    val curvedRes = if (ctx != null && ctx.dim >= 21 && ctx.baseH != null &&
+                        qcTransformIsValid(ctx.baseH) && ctx.plausible
+                    ) {
+                        qcSampleCurvedCoons(candGray, bm, integral, finderSet, ctx.dim, ctx.baseH, curvedQuad)
+                            ?: qcSampleCurvedDenseCoons(candGray, bm, integral, finderSet, ctx.dim, ctx.baseH, curvedQuad)
+                    } else null
+                    if (curvedRes != null) {
+                        decoded = curvedRes
+                        quad = curvedQuad
+                    } else {
+                        decoded = decodeCandidateMatrix(bm, set)
+                    }
+                }
+            }
             val orientation = atan2(quad.p[1].y - quad.p[0].y, quad.p[1].x - quad.p[0].x) * 180.0 / PI
             if (decoded != null) {
                 // 已解码结果去重；失败的候选不得占用该四边形，否则后续反色/增强候选无法重试
