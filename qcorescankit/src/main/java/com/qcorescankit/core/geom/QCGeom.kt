@@ -247,8 +247,9 @@ private fun sutherlandHodgman(
     subject: Array<QCPoint>, nSub: Int, clip: Array<QCPoint>, nClip: Int
 ): List<QCPoint> {
     if (nSub < 3 || nClip < 3) return emptyList()
-    var cur = Array(8) { QCPoint() }
-    var nxt = Array(8) { QCPoint() }
+    // 退化边与数值误差可能产生超过 8 个顶点的中间裁剪结果，预留足够容量避免越界
+    var cur = Array(32) { QCPoint() }
+    var nxt = Array(32) { QCPoint() }
     for (i in 0 until nSub) cur[i] = subject[i]
     var nOut = nSub
 

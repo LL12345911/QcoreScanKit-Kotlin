@@ -84,7 +84,10 @@ data class QCDetectorResult(
  * @param patterns 定位候选列表。
  * @return 三元组列表，按几何评分降序。
  */
-private fun generateFinderSets(patterns: List<QCConcentricPattern>): List<Triple<QCConcentricPattern, QCConcentricPattern, QCConcentricPattern>> {
+private fun generateFinderSets(
+    patterns: List<QCConcentricPattern>,
+    expired: () -> Boolean = { false }
+): List<Triple<QCConcentricPattern, QCConcentricPattern, QCConcentricPattern>> {
     val out = mutableListOf<Pair<Triple<QCConcentricPattern, QCConcentricPattern, QCConcentricPattern>, Double>>()
     val sorted = patterns.sortedByDescending { it.score * 0.6 + it.size / 100.0 }
     val limit = minOf(sorted.size, 260)
@@ -92,7 +95,9 @@ private fun generateFinderSets(patterns: List<QCConcentricPattern>): List<Triple
     val cosMax = 0.50
     val sizeRatioMax = 2.2
 
+    var visitCount = 0
     for (i in 0 until limit - 2) for (j in i + 1 until limit - 1) for (k in j + 1 until limit) {
+        if ((++visitCount and 0x3FF) == 0 && expired()) return out.sortedByDescending { it.second }.map { it.first }
         val triple = listOf(sorted[i], sorted[j], sorted[k])
         if (triple.any { it.moduleSize <= 0.0 }) continue
         val maxSize = triple.maxOf { it.size }
@@ -165,6 +170,22 @@ private fun sampleMatrix(
     return modules
 }
 
+/** 对 dim×dim 模块矩阵执行水平镜像与顺时针 90 度旋转（rot = 0..3）。 */
+private fun transformMatrix(src: BooleanArray, dim: Int, mirror: Boolean, rot: Int): BooleanArray {
+    var cur = src
+    if (mirror) {
+        val m = BooleanArray(dim * dim)
+        for (r in 0 until dim) for (c in 0 until dim) m[r * dim + (dim - 1 - c)] = cur[r * dim + c]
+        cur = m
+    }
+    repeat(rot) {
+        val m = BooleanArray(dim * dim)
+        for (r in 0 until dim) for (c in 0 until dim) m[c * dim + (dim - 1 - r)] = cur[r * dim + c]
+        cur = m
+    }
+    return cur
+}
+
 /** 尝试对候选模块矩阵解码（含 8 种旋转/镜像变体与 dim 微调）。 */
 private fun decodeCandidateMatrix(bm: QCBitMatrix, set: Triple<QCConcentricPattern, QCConcentricPattern, QCConcentricPattern>): QCQRDecoded? {
     val tl = set.first.center
@@ -194,10 +215,17 @@ private fun decodeCandidateMatrix(bm: QCBitMatrix, set: Triple<QCConcentricPatte
             0.0, 0.0, 1.0
         ))
         val modules = sampleMatrix(bm, h, dim)
-        qcDecodeQRMatrix(modules)?.let { return it }
-        // 镜像回退
-        val mirrored = BooleanArray(dim * dim) { i -> modules[(i / dim) * dim + (dim - 1 - i % dim)] }
-        qcDecodeQRMatrix(mirrored)?.let { return it }
+        // 正立优先，随后尝试镜像与 90/180/270 度旋转，覆盖任意朝向与镜像码
+        for (mirror in listOf(false, true)) {
+            for (rot in 0..3) {
+                if (mirror && rot > 0) continue
+                val variant = if (!mirror && rot == 0) modules else transformMatrix(modules, dim, mirror, rot)
+                qcDecodeQRMatrix(variant)?.let { return it }
+            }
+        }
+        for (rot in 1..3) {
+            qcDecodeQRMatrix(transformMatrix(modules, dim, true, rot))?.let { return it }
+        }
     }
     return null
 }
@@ -211,17 +239,26 @@ private fun decodeCandidateMatrix(bm: QCBitMatrix, set: Triple<QCConcentricPatte
  */
 private fun buildBinarizedCandidates(gray: QCGrayImage, effort: QCDetectorEffort): List<QCBitMatrix> {
     val out = mutableListOf<QCBitMatrix>()
-    out.add(qcHybridBinarizer(gray))
-    if (effort == QCDetectorEffort.FAST) return out
-    out.add(qcGlobalOtsuBinarizer(gray))
-    out.add(qcAdaptiveMeanBinarizer(gray, windowSizeArg = 15, bias = 0.15))
+    val base = mutableListOf<QCBitMatrix>()
+    base.add(qcHybridBinarizer(gray))
+    base.add(qcGlobalOtsuBinarizer(gray))
+    if (effort != QCDetectorEffort.FAST) {
+        base.add(qcAdaptiveMeanBinarizer(gray, windowSizeArg = 15, bias = 0.15))
+        // 轻量锐化恢复轻度失焦/运动模糊边缘
+        base.add(qcHybridBinarizer(qcUnsharpMask(gray, 1.2)))
+    }
     if (effort == QCDetectorEffort.DEEP) {
         val median = qcMedianFilter5x5(gray)
-        out.add(qcHybridBinarizer(median))
-        out.add(qcHybridBinarizer(qcBackgroundNormalize(gray, 31)))
-        out.add(qcHybridBinarizer(qcCLAHE(gray, 8, 2.0)))
-        out.add(qcHybridBinarizer(qcUnsharpMask(gray, 1.2)))
-        out.add(qcSauvolaBinarizer(gray, windowSizeArg = 15, k = 0.2))
+        base.add(qcHybridBinarizer(median))
+        base.add(qcHybridBinarizer(qcBackgroundNormalize(gray, 31)))
+        base.add(qcHybridBinarizer(qcCLAHE(gray, 8, 2.0)))
+        base.add(qcHybridBinarizer(qcGlareNormalize(gray, 31)))
+        base.add(qcSauvolaBinarizer(gray, windowSizeArg = 15, k = 0.2))
+    }
+    // 正向候选优先，随后追加反色候选以覆盖白码黑底与混合极性场景
+    out.addAll(base)
+    for (bm in base.take(if (effort == QCDetectorEffort.FAST) 1 else 4)) {
+        out.add(bm.cloneMatrix().also { it.invert() })
     }
     return out
 }
@@ -241,11 +278,13 @@ fun qcDetectAndDecode(gray: QCGrayImage, options: QCDetectorOptions = QCDetector
     }
 
     val results = mutableListOf<QCDetectorResult>()
-    val seenQuads = mutableListOf<QCQuad>()
+    val seenDecodedQuads = mutableListOf<QCQuad>()
+    val seenUnreadableQuads = mutableListOf<QCQuad>()
     val tryHarder = options.effort != QCDetectorEffort.FAST
     for (bm in buildBinarizedCandidates(gray, options.effort)) {
         if (expired()) break
-        val sets = generateFinderSets(qcFindFinderPatterns(bm, tryHarder))
+        if (expired()) break
+        val sets = generateFinderSets(qcFindFinderPatterns(bm, tryHarder), ::expired)
         for (set in sets) {
             if (expired()) break
             val decoded = decodeCandidateMatrix(bm, set)
@@ -259,10 +298,10 @@ fun qcDetectAndDecode(gray: QCGrayImage, options: QCDetectorOptions = QCDetector
                 set.third.corners?.get(3) ?: QCPoint(set.third.center.x - 3.5 * set.third.moduleSize, set.third.center.y + 3.5 * set.third.moduleSize)
             )
             val orientation = atan2(quad.p[1].y - quad.p[0].y, quad.p[1].x - quad.p[0].x) * 180.0 / PI
-            val dup = seenQuads.any { qcQuadPolygonIoU(it, quad) > 0.45 }
-            if (dup) continue
-            seenQuads.add(quad)
             if (decoded != null) {
+                // 已解码结果去重；失败的候选不得占用该四边形，否则后续反色/增强候选无法重试
+                if (seenDecodedQuads.any { qcQuadPolygonIoU(it, quad) > 0.45 }) continue
+                seenDecodedQuads.add(quad)
                 results.add(QCDetectorResult(
                     text = decoded.text,
                     rawBytes = decoded.rawBytes,
@@ -273,6 +312,9 @@ fun qcDetectAndDecode(gray: QCGrayImage, options: QCDetectorOptions = QCDetector
                     decoded = true
                 ))
             } else if (options.returnUnreadableDetections) {
+                if (seenUnreadableQuads.any { qcQuadPolygonIoU(it, quad) > 0.45 }) continue
+                if (seenDecodedQuads.any { qcQuadPolygonIoU(it, quad) > 0.45 }) continue
+                seenUnreadableQuads.add(quad)
                 results.add(QCDetectorResult(quad = quad, orientation = orientation, decoded = false))
             }
             if (!options.multi && results.any { it.decoded }) return results.filter { it.decoded }
