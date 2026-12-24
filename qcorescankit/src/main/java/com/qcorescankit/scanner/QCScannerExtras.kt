@@ -56,6 +56,8 @@ object QCScannerExtras {
     const val EXTRA_THERMAL_THROTTLING = "qc.scanner.thermalThrottlingEnabled"
     const val EXTRA_ALBUM_BUDGET_MS = "qc.scanner.albumDecodeTimeBudgetMs"
     const val EXTRA_PREFERRED_FPS = "qc.scanner.preferredFramesPerSecond"
+    /** 进程内事件回调标识；写入后扫描页每次识别会通过 QCScannerEvents 实时发布结果并允许宿主回写提示。 */
+    const val EXTRA_EVENT_TAG = "qc.scanner.eventTag"
 
     const val EXTRA_RESULT_TEXT = "qc.result.text"
     const val EXTRA_RESULT_RAW_BYTES = "qc.result.rawBytes"
@@ -167,6 +169,16 @@ object QCScannerExtras {
         intent.putExtra(EXTRA_THERMAL_THROTTLING, options.thermalThrottlingEnabled)
         intent.putExtra(EXTRA_ALBUM_BUDGET_MS, options.albumDecodeTimeBudgetMs)
         intent.putExtra(EXTRA_PREFERRED_FPS, 30)
+    }
+
+    /**
+     * 向扫描页 Intent 写入进程内事件标识，启用连续扫描实时回调。
+     * @param intent 目标扫描页 Intent。
+     * @param tag 事件标识，配合 QCScannerEvents.begin 使用。
+     */
+    @JvmStatic
+    fun putEventTag(intent: Intent, tag: String) {
+        if (tag.isNotEmpty()) intent.putExtra(EXTRA_EVENT_TAG, tag)
     }
 
     /**

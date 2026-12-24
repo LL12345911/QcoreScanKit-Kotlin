@@ -114,6 +114,11 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
     /** 相机分析目标帧率上限，由帧间隔节流实现（等价 iOS preferredFramesPerSecond）。 */
     protected var preferredFramesPerSecond: Int = 30
 
+    /** 进程内事件标识；非空时每次识别通过 QCScannerEvents 实时发布结果并绑定提示回写回调。 */
+    private var eventTag: String? = null
+    /** 绑定到 QCScannerEvents 的提示回写回调实例，供销毁时精确解绑。 */
+    private var hintSink: ((String) -> Unit)? = null
+
     /** 识别成功回调（主线程）；连续扫描模式下会多次触发。 */
     var onResultListener: ((T) -> Unit)? = null
 
@@ -259,6 +264,12 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         applyIntentConfig(intent)
         buildViews()
         installBackCallback()
+        // 绑定事件标识后，宿主可在不关闭扫描页的情况下实时收到连续扫描结果并回写提示文案。
+        eventTag?.let { tag ->
+            val sink: (String) -> Unit = { text -> runOnUiThread { setHintText(text) } }
+            hintSink = sink
+            QCScannerEvents.bindHintSink(tag, sink)
+        }
         onScannerCreated(savedInstanceState)
     }
 
@@ -287,6 +298,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         preferredFramesPerSecond = intent.getIntExtra(
             QCScannerExtras.EXTRA_PREFERRED_FPS, preferredFramesPerSecond
         ).coerceIn(5, 60)
+        eventTag = intent.getStringExtra(QCScannerExtras.EXTRA_EVENT_TAG)?.takeIf { it.isNotEmpty() }
     }
 
     /** 子类初始化钩子（此时界面已构建，相机权限尚未申请）。 */
@@ -832,6 +844,8 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
 
     /** 销毁：释放线程池并解绑相机。 */
     override fun onDestroy() {
+        eventTag?.let { tag -> QCScannerEvents.unbindHintSink(tag, hintSink) }
+        hintSink = null
         mainHandler.removeCallbacksAndMessages(null)
         analysisExecutor.shutdown()
         ioExecutor.shutdown()
@@ -1238,6 +1252,7 @@ abstract class QCCameraScannerActivity<T : Any> : AppCompatActivity() {
         resultInFlight.set(false)
         onBeforeDeliverResult(result)
         onResultListener?.invoke(result)
+        eventTag?.let { tag -> QCScannerEvents.publishResult(tag, result) }
         if (continuousScan) {
             val symbol = displaySymbol(result)
             val text = displayText(result).replace('\n', ' ')
