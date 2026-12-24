@@ -152,7 +152,7 @@ class QCDemoResultCardView(
             detailLabel.visibility = if (expanded) View.VISIBLE else View.GONE
             updateToggleTitle()
             requestLayout()
-            onExpansionChange?.invoke(this)
+            onExpansionChange?.invoke(this@QCDemoResultCardView)
         }
     }
     private val detailLabel = TextView(context).apply {

@@ -162,7 +162,7 @@ class SampleTestActivity : AppCompatActivity() {
         rootView.addView(scrollView)
 
         contentView = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#F2F2F7")) }
-        scrollView.addView(contentView, ScrollView.LayoutParams(
+        scrollView.addView(contentView, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
 
@@ -271,7 +271,7 @@ class SampleTestActivity : AppCompatActivity() {
             }
         }
         y += dp(24f) + safeBottom
-        val lp = contentView.layoutParams as ScrollView.LayoutParams
+        val lp = contentView.layoutParams as FrameLayout.LayoutParams
         lp.width = ViewGroup.LayoutParams.MATCH_PARENT
         lp.height = y
         contentView.layoutParams = lp

@@ -27,6 +27,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -245,7 +246,7 @@ class GenerateCodeActivity : AppCompatActivity() {
             val pad = dp(20f)
             setPadding(pad + safeLeft(), dp(4f), pad + safeRight(), dp(24f) + safeBottom())
         }
-        scroll.addView(content, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        scroll.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // 自定义内容
         content.addView(makeSectionLabel("自定义内容"))
@@ -260,7 +261,7 @@ class GenerateCodeActivity : AppCompatActivity() {
             setHintTextColor(Color.parseColor("#C7C7CC"))
             setBackgroundColor(Color.TRANSPARENT)
             isSingleLine = false
-            text = autoFillText
+            setText(autoFillText)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 3
             maxLines = 5
