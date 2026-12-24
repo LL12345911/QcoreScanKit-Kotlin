@@ -15,8 +15,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".GenerateCodeActivity" android:exported="false" />
+        <activity
+            android:name=".GenerateCodeActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CustomScannerActivity" android:exported="false" />
+        <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".SampleTestActivity" android:exported="false" />
 
         <!-- 生成码图页分享图片使用的 FileProvider -->
         <provider
