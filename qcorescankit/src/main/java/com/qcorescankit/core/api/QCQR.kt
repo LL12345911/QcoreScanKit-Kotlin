@@ -13,6 +13,7 @@ import com.qcorescankit.core.detector.*
 import com.qcorescankit.core.imageproc.*
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.abs
 
 /** 顶层错误码，与 iOS QCoreErrorCode 一一对应。 */
 enum class QCoreErrorCode(val code: Int, val defaultMessage: String) {
@@ -105,7 +106,52 @@ object QCQR {
         if (data == null || data.isEmpty()) throw QCoreException(QCoreErrorCode.NIL_IMAGE)
         val gray = qcDecodePNG(data)
         if (gray.isEmpty) throw QCoreException(QCoreErrorCode.IMAGE_READ)
-        return decodeAllGray(gray, opts)
+        val options = opts ?: QCQROptions.defaultOptions()
+        val results = decodeAllGray(gray, options)
+        if (results.any { it.decoded } || options.effort == QCDetectorEffort.FAST) return results
+        // 静态图片非 Fast 档：亮度失败后按 R/G/B 通道重试，恢复强烈彩色反光场景
+        val rgba = qcDecodeRGBAPNG(data)
+        if (rgba.isEmpty) return results
+        // 灰度图三通道相同，无需重复尝试；仅彩色图片进入 R/G/B 兜底
+        var hasColor = false
+        for (i in 0 until rgba.width * rgba.height) {
+            val r = rgba.pix[i * 4].toInt() and 0xFF
+            val g = rgba.pix[i * 4 + 1].toInt() and 0xFF
+            val b = rgba.pix[i * 4 + 2].toInt() and 0xFF
+            if (abs(r - g) > 8 || abs(r - b) > 8) { hasColor = true; break }
+        }
+        if (!hasColor) return results
+        val out = results.toMutableList()
+        for (channel in listOf(QCChannelMode.RED, QCChannelMode.GREEN, QCChannelMode.BLUE)) {
+            val channelGray = grayFromRgbaChannel(rgba, channel)
+            val sub = decodeAllGray(channelGray, options)
+            for (r in sub) {
+                if (!r.decoded) continue
+                if (out.none { it.decoded && it.text == r.text }) out.add(r)
+            }
+            if (out.any { it.decoded }) return out
+        }
+        return out
+    }
+
+    /** 从 RGBA 图像提取指定颜色通道灰度图。 */
+    private fun grayFromRgbaChannel(rgba: QCRGBAImage, channel: QCChannelMode): QCGrayImage {
+        val out = QCGrayImage(rgba.width, rgba.height)
+        val offset = when (channel) {
+            QCChannelMode.RED -> 0
+            QCChannelMode.GREEN -> 1
+            QCChannelMode.BLUE -> 2
+            else -> -1
+        }
+        for (i in 0 until rgba.width * rgba.height) {
+            out.pix[i] = if (offset >= 0) rgba.pix[i * 4 + offset] else {
+                val r = rgba.pix[i * 4].toInt() and 0xFF
+                val g = rgba.pix[i * 4 + 1].toInt() and 0xFF
+                val b = rgba.pix[i * 4 + 2].toInt() and 0xFF
+                ((19595 * r + 38470 * g + 7471 * b + 32768) shr 16).toByte()
+            }
+        }
+        return out
     }
 
     /**
