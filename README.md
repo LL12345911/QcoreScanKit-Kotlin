@@ -172,9 +172,31 @@ launcher.launch(QCWatermarkActivity.createIntent(this, defaultPayload = "bridge-
 
 | 页面 | 功能 |
 | --- | --- |
-| `MainActivity` | 首页分组入口、五类扫码页、相册图片解码测试、连续扫描累计、结果复制 |
-| `GenerateCodeActivity` | 12 类码制生成预览、保存到相册、系统分享（FileProvider）、识别验证 |
+| `MainActivity` | 与 iOS ViewController 对齐：顶部标题与设置按钮、连续扫描开关卡片、15 个可配置入口（宽屏两列布局）、悬浮扫一扫按钮、结果卡片（单条复制 / 打开链接 / 展开技术详情）、摘要与耗时、复制全部 / 分享 / 清空、结果会话持久化恢复、智能识别引擎优先级、手动多码、相册图片识别 |
+| `GenerateCodeActivity` | 12 类码制生成预览、保存到相册、系统分享（FileProvider）、识别验证、键盘避让 |
 | `CustomScannerActivity` | 继承 `QCScannerActivity` 定制主题色、取景框、返回二次确认与安全区角标 |
+| `SettingsActivity` | 按分组控制 15 个首页入口与悬浮按钮显隐，SharedPreferences 持久化，支持一键重置 |
+| `SampleTestActivity` | 18 张内置样本（`assets/Samples`）批量解码，逐行展示通过状态、命中数、耗时与总通过率 |
+
+### 连续扫描实时回调（`QCScannerEvents`）
+
+连续扫描开启时，扫描页不关闭也可以通过进程内事件把每次识别结果实时交给宿主，并可回写扫描页提示文案（对应 iOS 重复触发 completion 与修改 `scanner.hintText`）：
+
+```kotlin
+QCScannerEvents.begin("demo.continuous") { tag, result ->
+    val item = result as QCDetectorResult
+    // 累计到列表并刷新首页结果卡片
+    QCScannerEvents.publishHint(tag, "已扫描 3 个，继续扫描…")
+}
+val options = QCScannerOptions(continuousScan = true)
+val intent = QCScannerActivity.createIntent(this, options)
+QCScannerExtras.putEventTag(intent, "demo.continuous")
+launcher.launch(intent)
+// 扫描页关闭后
+QCScannerEvents.end("demo.continuous")
+```
+
+未写入 `eventTag` 的普通接入方式不受影响，仍只通过 `ActivityResult` 获取最终结果。
 
 ## 测试
 

@@ -316,6 +316,8 @@ class SampleTestActivity : AppCompatActivity() {
                 totalMs += elapsedMs.toLong()
                 val passed = count >= sample.expectedMinCount
                 if (passed) passCount++
+                val passSnapshot = passCount
+                val totalSnapshot = totalMs
                 val countIndex = index
                 val countFirst = firstText
                 val countError = errorMessage
@@ -338,9 +340,8 @@ class SampleTestActivity : AppCompatActivity() {
                             countError ?: "未识别到有效码值"
                         )
                     }
-                    val percent = passCount * 100.0 / cases.size
                     updateSummary(
-                        "进度 ${countIndex + 1} / ${cases.size} · 通过 ${passCount} · 失败 ${countIndex + 1 - passCount} · 累计耗时 ${totalMs} ms"
+                        "进度 ${countIndex + 1} / ${cases.size} · 通过 ${passSnapshot} · 失败 ${countIndex + 1 - passSnapshot} · 累计耗时 ${totalSnapshot} ms"
                     )
                 }
             }

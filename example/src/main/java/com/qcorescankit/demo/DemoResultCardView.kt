@@ -71,6 +71,16 @@ class QCDemoResultCardView(
     var expanded: Boolean = false
         private set
 
+    /**
+     * 设置技术详情展开状态并同步按钮标题与详情可见性，不触发外部回调（供宿主重建卡片时恢复状态）。
+     * @param value 是否展开。
+     */
+    fun setExpanded(value: Boolean) {
+        expanded = value
+        detailLabel.visibility = if (value) View.VISIBLE else View.GONE
+        updateToggleTitle()
+    }
+
     private val density = resources.displayMetrics.density
     private val scaledDensity = resources.displayMetrics.scaledDensity
     private val pad = dp(14f)
