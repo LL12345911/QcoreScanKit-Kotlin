@@ -125,7 +125,10 @@ class GenerateCodeActivity : AppCompatActivity() {
         // 系统栏安全区统一设置到根容器 padding，子控件布局不再重复偏移。
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, insets ->
             val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            // 键盘弹出时额外增加底部内边距，让校验/验证结果区域可随内容滚动到键盘上方。
+            val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            val bottomInset = maxOf(bars.bottom, ime.bottom)
+            v.setPadding(bars.left, bars.top, bars.right, bottomInset)
             insets
         }
         selectSymbology(Symbology.QR_CODE, initial = true)
