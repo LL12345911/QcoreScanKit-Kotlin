@@ -79,6 +79,33 @@ val options = QCScannerOptions(
 scannerLauncher.launch(QCScannerActivity.createIntent(this, options))
 ```
 
+### 统一扫码回调（相机 + 相册多码）
+
+`QCCameraScannerActivity` 提供与 iOS `resultsHandler(results, source, event)` 对齐的统一回调：
+
+```kotlin
+import com.qcorescankit.scanner.QCScanCallbackEvent
+import com.qcorescankit.scanner.QCScanResultSource
+
+class MyScannerActivity : QCScannerActivity() {
+    override fun onScannerCreated(savedInstanceState: android.os.Bundle?) {
+        onScanResultsListener = { results, source, event ->
+            when (event) {
+                QCScanCallbackEvent.RESULTS -> {
+                    val list = results.orEmpty()
+                    // source 区分实时相机（CAMERA）与相册选图（ALBUM）；相册可能一次返回多码
+                    list.forEach { item -> /* 处理识别结果 */ }
+                    if (source == QCScanResultSource.ALBUM) { /* 展示全部相册结果 */ }
+                }
+                QCScanCallbackEvent.CANCELLED -> { /* 用户取消或关闭页面 */ }
+            }
+        }
+    }
+}
+```
+
+回调均在主线程执行；设置 `onScanResultsListener` 后优先于旧的 `onResultListener`。未设置时仍保留 `onResultListener` 与 `parseResult(intent)` 兼容路径（Intent 结果仅携带首个结果）。
+
 ### 连续扫描
 
 将 `continuousScan` 设为 `true`（或调用 `QCScannerActivity.createIntent(context, QCScannerOptions(continuousScan = true))`）后，每次识别后页面停留并间隔 `continuousScanIntervalMs`（默认 1500ms）恢复扫描，重复触发同一结果时不会重复回传。用户返回时完整结果通过 `parseResult` 返回，也可在子类中监听 `onDecodedResultOnMain`。
@@ -132,8 +159,8 @@ scannerLauncher.launch(QCScannerActivity.createIntent(this, options))
 | QR 生成 | `QCQR.generatePNGData(text, QCQRGenerateOptions(...))` | 可设置纠错等级 L/M/Q/H、版本、静区、输出边长 |
 | 一维码解码 | `QC1D.decodeGray(gray)` / `QC1D.decodeAllGray(gray)` | 通过 `QC1DOptions(enabledTypes = QC1DBarcodeTypeMask.XXX)` 过滤码制 |
 | 一维码生成 | `QC1D.generatePNGData(text, QC1DBarcodeType.EAN13, QC1DGenerateOptions())` | 支持 EAN-13 / UPC-A / Code 128 / Code 39 / ITF / Codabar |
-| 矩阵码解码 | `QC2D.decodeGray(gray)` / `QC2D.decodeAllGray(gray)` | 内置 Data Matrix 后端；PDF417 / Aztec 需注册后端 |
-| 矩阵码生成 | `QC2D.generatePNGData(text, QC2DBarcodeType.DATA_MATRIX, QC2DGenerateOptions())` | Data Matrix 内置支持；PDF417 / Aztec 需 `registerGenerateBackend` |
+| 矩阵码解码 | `QC2D.decodeGray(gray)` / `QC2D.decodeAllGray(gray)` | 内置 Data Matrix 与基于 ZXing 的 PDF417 / Aztec 后端，并含暗区裁剪/镜像/旋转/自适应阈值/多码切分/Aztec 定位环修复/褶皱逆向采样救援链路 |
+| 矩阵码生成 | `QC2D.generatePNGData(text, symbology, QC2DGenerateOptions())` | Data Matrix 由内置编码器生成；PDF417 / Aztec 由内置 ZXing 后端生成 |
 | MaxiCode 解码 | `QCMaxiCode.decodeGray(gray)` | 返回 `QCMaxiCodeResult`，未找到抛异常 |
 | MaxiCode 生成 | `QCMaxiCode.generatePNGData(text, QCMaxiCodeGenerateOptions.defaultOptions())` | 默认 Mode 4、276×263 像素 |
 | 隐藏水印生成 | `QCWatermark.generatePNGData(payload, 0, 0)` | 默认 600×600，UTF-8 不超过 26 字节 |
@@ -142,7 +169,7 @@ scannerLauncher.launch(QCScannerActivity.createIntent(this, options))
 
 ### PDF417 / Aztec 后端扩展
 
-`QC2D` 提供 `registerDecodeBackend` 与 `registerGenerateBackend` 两个 SPI。宿主可接入系统能力或第三方库（如 ML Kit Barcode Scanning / ZXing）后注册，即可补齐 PDF417 / Aztec 的生成与识别；未注册时调用会抛出 `QC2DException(UNAVAILABLE)`。
+`QC2D` 已内置基于 ZXing core 的 PDF417 / Aztec 编解码后端，无需额外接入即可识别与生成。仍保留 `registerDecodeBackend` 与 `registerGenerateBackend` 两个 SPI，宿主可注册系统能力或第三方库（如 ML Kit Barcode Scanning）覆盖默认后端；结果按 `symbology + text` 自动去重。
 
 ## 隐藏水印页
 
