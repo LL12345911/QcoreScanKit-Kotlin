@@ -379,6 +379,7 @@ fun qcDetectAndDecode(gray: QCGrayImage, options: QCDetectorOptions = QCDetector
                     ) {
                         qcSampleCurvedCoons(candGray, bm, integral, finderSet, ctx.dim, ctx.baseH, curvedQuad)
                             ?: qcSampleCurvedDenseCoons(candGray, bm, integral, finderSet, ctx.dim, ctx.baseH, curvedQuad)
+                            ?: qcSampleCurvedSmoothPoly(candGray, bm, integral, finderSet, ctx.dim, ctx.baseH, curvedQuad)
                     } else null
                     if (curvedRes != null) {
                         decoded = curvedRes

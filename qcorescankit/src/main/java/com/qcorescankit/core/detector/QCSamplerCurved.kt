@@ -11,9 +11,11 @@ import com.qcorescankit.core.decoder.QCQRDecoded
 import com.qcorescankit.core.geom.*
 import com.qcorescankit.core.imageproc.*
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** 判断边界站点是否位于 7x7 定位图案边。 */
 private fun qcIsFinderEdgePoint(u: Double, v: Double, d: Double): Boolean {
@@ -277,4 +279,254 @@ fun qcSampleCurvedDenseCoons(
     return qcTryCurvedCoonsGrid(gray, bm, integ, dim,
         qcSmoothPoly(top), qcSmoothPoly(bottom), qcSmoothPoly(left), qcSmoothPoly(right), outQuad
     )
+}
+
+/**
+ * 33 站点轴向拟合曲面采样：按图像轴向扫描四条边，拟合切比雪夫多项式并抑制数据区凹陷，
+ * 再以 Coons 拼接与可分离残差投影兜底大曲面、波浪与褶皱形变。
+ */
+fun qcSampleCurvedSmoothPoly(
+    gray: QCGrayImage?, bm: QCBitMatrix?, integ: QCIntegralImage?,
+    set: QCFinderPatternSet, dim: Int, baseH: QCTransform, outQuad: QCQuad?
+): QCQRDecoded? {
+    if (!qcTransformIsValid(baseH) || bm == null) return null
+    val bw = bm.width; val bh = bm.height
+    if (bw <= 0 || bh <= 0) return null
+    val bits = bm.bits
+    val d = dim.toDouble()
+    val avgMS = (set.tl.moduleSize + set.tr.moduleSize + set.bl.moduleSize) / 3.0
+    if (avgMS <= 0.0) return null
+    val maxSag = max(8.0, d * avgMS * 0.26)
+
+    val nSamples = 49
+    val coefCount = 11
+    val outStations = 33
+    val span = d - 7.0
+    if (span <= 0.0) return null
+
+    // 候选 dim 与定位图案模块尺寸必须基本吻合，避免在不匹配的 dim 上执行高代价兜底。
+    val du = qcPointSub(set.tr.center, set.tl.center)
+    val dv = qcPointSub(set.bl.center, set.tl.center)
+    val edgeW = kotlin.math.hypot(du.x, du.y) * d / span
+    val edgeH = kotlin.math.hypot(dv.x, dv.y) * d / span
+    if (min(edgeW, edgeH) <= 0.0 || max(edgeW, edgeH) > 1.35 * min(edgeW, edgeH)) return null
+
+    fun bit(x: Int, y: Int): Boolean = x >= 0 && y >= 0 && x < bw && y < bh && bits[y * bw + x].toInt() != 0
+
+    // 三定位图案外边缘即二维码真实外轮廓，直接读取可避免强曲面下按平均模块尺寸外推的偏差。
+    val finderHalf = 4.2 * avgMS
+    val fs = doubleArrayOf(set.tl.moduleSize, set.tr.moduleSize, set.bl.moduleSize)
+    val cs = arrayOf(set.tl.center, set.tr.center, set.bl.center)
+    val minXs = IntArray(3); val maxXs = IntArray(3)
+    val minYs = IntArray(3); val maxYs = IntArray(3)
+    for (k in 0 until 3) {
+        val r = finderHalf * (fs[k] / avgMS)
+        val cx = cs[k].x.roundToInt(); val cy = cs[k].y.roundToInt()
+        val rad = r.roundToInt()
+        var x0 = cx; var x1 = cx; var y0 = cy; var y1 = cy
+        for (x in cx - rad..cx) { if (bit(x, cy)) { x0 = x; break } }
+        for (x in cx + rad downTo cx) { if (bit(x, cy)) { x1 = x; break } }
+        for (y in cy - rad..cy) { if (bit(cx, y)) { y0 = y; break } }
+        for (y in cy + rad downTo cy) { if (bit(cx, y)) { y1 = y; break } }
+        minXs[k] = x0; maxXs[k] = x1; minYs[k] = y0; maxYs[k] = y1
+    }
+    val qrLeftX = minXs[0].toDouble()
+    val qrRightX = maxXs[1].toDouble()
+    val qrTopY = min(minYs[0], minYs[1]).toDouble()
+    val qrBottomY = maxYs[2].toDouble()
+
+    val ts = DoubleArray(nSamples)
+    val vs = DoubleArray(nSamples)
+
+    /** kind: 0 上（从上向下）、1 下（从下向上）、2 左（从左向右）、3 右（从右向左）。 */
+    fun scanEdge(kind: Int, alongA: Double, alongB: Double, axisA: Double, axisB: Double): Int {
+        var cnt = 0
+        val axisMin = min(axisA, axisB)
+        val axisMax = max(axisA, axisB)
+        for (i in 0 until nSamples) {
+            val t = (i + 1).toDouble() / (nSamples + 1).toDouble()
+            val along = alongA + t * (alongB - alongA)
+            val ix = along.roundToInt()
+            var found = false
+            var hit = 0.0
+            when (kind) {
+                0 -> {
+                    val y0 = floor(axisMin - maxSag).toInt()
+                    val y1 = ceil(axisMax + maxSag).toInt()
+                    for (y in y0..y1) if (bit(ix, y)) { hit = y.toDouble(); found = true; break }
+                }
+                1 -> {
+                    val y0 = ceil(axisMax + maxSag).toInt()
+                    val y1 = floor(axisMin - maxSag).toInt()
+                    for (y in y0 downTo y1) if (bit(ix, y)) { hit = y.toDouble(); found = true; break }
+                }
+                2 -> {
+                    val x0 = floor(axisMin - maxSag).toInt()
+                    val x1 = ceil(axisMax + maxSag).toInt()
+                    for (x in x0..x1) if (bit(x, ix)) { hit = x.toDouble(); found = true; break }
+                }
+                else -> {
+                    val x0 = ceil(axisMax + maxSag).toInt()
+                    val x1 = floor(axisMin - maxSag).toInt()
+                    for (x in x0 downTo x1) if (bit(x, ix)) { hit = x.toDouble(); found = true; break }
+                }
+            }
+            if (found) {
+                ts[cnt] = t
+                vs[cnt] = if (kind == 0 || kind == 2) hit else -hit
+                cnt++
+            }
+        }
+        return cnt
+    }
+
+    fun chebPowers(cx: Double, n: Int): DoubleArray {
+        val pw = DoubleArray(coefCount)
+        pw[0] = 1.0
+        if (n > 1) pw[1] = cx
+        for (k in 2 until n) pw[k] = 2.0 * cx * pw[k - 1] - pw[k - 2]
+        return pw
+    }
+
+    /** IRLS 切比雪夫多项式拟合：靠外残差加大权重，向内凹陷的数据区残差压低权重。 */
+    fun fitPoly(cnt: Int, nCoef: Int): DoubleArray? {
+        val wts = DoubleArray(nSamples) { 1.0 }
+        val outCoef = DoubleArray(nCoef)
+        val a = Array(coefCount) { DoubleArray(coefCount + 1) }
+        for (iter in 0 until 6) {
+            for (r in 0 until coefCount) a[r].fill(0.0)
+            for (i in 0 until cnt) {
+                val pw = chebPowers(2.0 * ts[i] - 1.0, nCoef)
+                val w = wts[i]
+                for (r in 0 until nCoef) {
+                    for (c in 0 until nCoef) a[r][c] += w * pw[r] * pw[c]
+                    a[r][nCoef] += w * pw[r] * vs[i]
+                }
+            }
+            for (r in 0 until nCoef) a[r][r] += 1e-9
+            for (col in 0 until nCoef) {
+                var pivot = col
+                var pv = abs(a[col][col])
+                for (r in col + 1 until nCoef) {
+                    val v = abs(a[r][col])
+                    if (v > pv) { pv = v; pivot = r }
+                }
+                if (pv < 1e-12) return null
+                if (pivot != col) {
+                    for (c in col..nCoef) {
+                        val tmp = a[col][c]; a[col][c] = a[pivot][c]; a[pivot][c] = tmp
+                    }
+                }
+                val div = a[col][col]
+                for (c in col..nCoef) a[col][c] /= div
+                for (r in 0 until nCoef) {
+                    if (r == col) continue
+                    val f = a[r][col]
+                    if (f == 0.0) continue
+                    for (c in col..nCoef) a[r][c] -= f * a[col][c]
+                }
+            }
+            for (r in 0 until nCoef) outCoef[r] = a[r][nCoef]
+            for (i in 0 until cnt) {
+                val pw = chebPowers(2.0 * ts[i] - 1.0, nCoef)
+                var p = 0.0
+                for (k in 0 until nCoef) p += outCoef[k] * pw[k]
+                val res = vs[i] - p
+                wts[i] = when {
+                    res < -0.25 * avgMS -> 1.5
+                    res > 0.25 * avgMS -> 0.002
+                    else -> 1.0
+                }
+            }
+        }
+        return outCoef
+    }
+
+    fun evalPoly(coef: DoubleArray, t: Double): Double {
+        val pw = chebPowers(2.0 * t - 1.0, 7)
+        var p = 0.0
+        for (k in 0 until 7) p += coef[k] * pw[k]
+        return p
+    }
+
+    val top = Array(outStations) { qcPointZero() }
+    val bottom = Array(outStations) { qcPointZero() }
+    val left = Array(outStations) { qcPointZero() }
+    val right = Array(outStations) { qcPointZero() }
+
+    var cnt = scanEdge(0, qrLeftX, qrRightX, qrTopY, qrTopY)
+    if (cnt < nSamples / 2) return null
+    var coef = fitPoly(cnt, 7) ?: return null
+    for (i in 0 until outStations) {
+        val t = i.toDouble() / (outStations - 1).toDouble()
+        top[i] = QCPoint(qrLeftX + t * (qrRightX - qrLeftX), evalPoly(coef, t))
+    }
+
+    cnt = scanEdge(1, qrLeftX, qrRightX, qrBottomY, qrBottomY)
+    if (cnt < nSamples / 2) return null
+    coef = fitPoly(cnt, 7) ?: return null
+    for (i in 0 until outStations) {
+        val t = i.toDouble() / (outStations - 1).toDouble()
+        bottom[i] = QCPoint(qrLeftX + t * (qrRightX - qrLeftX), -evalPoly(coef, t))
+    }
+
+    val lTopY = top[0].y; val lBotY = bottom[0].y
+    val rTopY = top[outStations - 1].y; val rBotY = bottom[outStations - 1].y
+    cnt = scanEdge(2, lTopY, lBotY, top[0].x, bottom[0].x)
+    if (cnt < nSamples / 2) return null
+    coef = fitPoly(cnt, 7) ?: return null
+    for (i in 0 until outStations) {
+        val t = i.toDouble() / (outStations - 1).toDouble()
+        left[i] = QCPoint(evalPoly(coef, t), lTopY + t * (lBotY - lTopY))
+    }
+
+    cnt = scanEdge(3, rTopY, rBotY, top[outStations - 1].x, bottom[outStations - 1].x)
+    if (cnt < nSamples / 2) return null
+    coef = fitPoly(cnt, 7) ?: return null
+    for (i in 0 until outStations) {
+        val t = i.toDouble() / (outStations - 1).toDouble()
+        right[i] = QCPoint(-evalPoly(coef, t), rTopY + t * (rBotY - rTopY))
+    }
+
+    // 角点以拟合更可靠的上下边端点为基准，左右边只贡献中间形状。
+    left[0] = top[0]
+    left[outStations - 1] = bottom[0]
+    right[0] = top[outStations - 1]
+    right[outStations - 1] = bottom[outStations - 1]
+
+    qcTryCurvedCoonsGrid(gray, bm, integ, dim, top, bottom, left, right, outQuad)?.let { return it }
+
+    // 可分离残差投影：上下边残差只沿水平参数传播、左右边残差只沿垂直参数传播。
+    val n = outStations
+    val proj: (Double, Double) -> QCPoint = { u, v ->
+        val su = (u / d).coerceIn(0.0, 1.0)
+        val sv = (v / d).coerceIn(0.0, 1.0)
+        val x0 = (top[0].x * (1 - su) + top[n - 1].x * su) * (1 - sv) +
+            (bottom[0].x * (1 - su) + bottom[n - 1].x * su) * sv
+        val y0 = (top[0].y * (1 - su) + top[n - 1].y * su) * (1 - sv) +
+            (bottom[0].y * (1 - su) + bottom[n - 1].y * su) * sv
+        var x = x0; var y = y0
+        for (it in 0 until 4) {
+            val qx = ((x - top[0].x) / (top[n - 1].x - top[0].x)).coerceIn(0.0, 1.0)
+            val fi = qx * (n - 1)
+            val i0 = floor(fi).toInt().coerceIn(0, n - 2)
+            val fu = fi - i0
+            val ty = top[i0].y + (top[i0 + 1].y - top[i0].y) * fu
+            val by = bottom[i0].y + (bottom[i0 + 1].y - bottom[i0].y) * fu
+            val tbase = top[0].y + (top[n - 1].y - top[0].y) * qx
+            val bbase = bottom[0].y + (bottom[n - 1].y - bottom[0].y) * qx
+            y = y0 + 0.5 * ((ty - tbase) + (by - bbase))
+            val qy = ((y - left[0].y) / (left[n - 1].y - left[0].y)).coerceIn(0.0, 1.0)
+            val fj = qy * (n - 1)
+            val j0 = floor(fj).toInt().coerceIn(0, n - 2)
+            val fv = fj - j0
+            val lx = left[j0].x + (left[j0 + 1].x - left[j0].x) * fv
+            val rx = right[j0].x + (right[j0 + 1].x - right[j0].x) * fv
+            val lbase = left[0].x + (left[n - 1].x - left[0].x) * qy
+            val rbase = right[0].x + (right[n - 1].x - right[0].x) * qy
+            x = x0 + 0.5 * ((lx - lbase) + (rx - rbase))
+        }
+        QCPoint(x, y)
+    }
+    return qcSampleAndDecode(gray, bm, integ, dim, proj, outQuad)
 }
